@@ -51,6 +51,15 @@ def _count_blank(gap: str) -> tuple[int, int]:
     return newlines, max(0, newlines - 1)
 
 
+def _is_continuation(text: str, pos: int) -> bool:
+    if pos >= len(text) or text[pos] != "\\":
+        return False
+    index = pos + 1
+    while index < len(text) and text[index] in " \t":
+        index += 1
+    return index < len(text) and text[index] in "\r\n"
+
+
 def lex(text: str) -> LexResult:
     if "\x00" in text:
         index = text.index("\x00")
@@ -100,6 +109,11 @@ def lex(text: str) -> LexResult:
 
     while pos < length:
         ch = text[pos]
+        if ch == "\\" and _is_continuation(text, pos):
+            gap += "\\"
+            pos += 1
+            advance("\\")
+            continue
         if ch in " \t\r\n":
             start = pos
             while pos < length and text[pos] in " \t\r\n":
@@ -211,11 +225,14 @@ def lex(text: str) -> LexResult:
                 break
             pos += 1
         atom = text[start:pos]
+        if atom.endswith("\\") and _is_continuation(text, pos - 1):
+            atom = atom[:-1]
+            pos -= 1
+            push("atom", start, start + len(atom), start_line, start_col)
+            advance(atom)
+            continue
         push("atom", start, pos, start_line, start_col)
         advance(atom)
-        if atom.endswith("\\") and pos < length and text[pos] in "\r\n":
-            tokens[-1].kind = "unsupported"
-            tokens[-1].unsupported = "line continuation"
 
     newlines, blank = _count_blank(gap)
     tokens.append(

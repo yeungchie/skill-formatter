@@ -211,6 +211,48 @@ def test_place_assignment_stays_one_expression() -> None:
     assert format_source(source).text == source + "\n"
 
 
+def test_long_method_chain_breaks_before_arrow_with_backslash() -> None:
+    source = "object_with_long_name->method_one()->method_two()->method_three()"
+    expected = (
+        "object_with_long_name\\\n"
+        "    ->method_one()\\\n"
+        "    ->method_two()\\\n"
+        "    ->method_three()\n"
+    )
+    result = format_source(source, Options(width=30)).text
+    assert result == expected
+    assert format_source(result, Options(width=30)).text == result
+
+
+def test_long_method_chain_keeps_keyword_pairs_together() -> None:
+    source = (
+        "object_with_long_name->method_one(value1 ?arg2 value2)"
+        "->method_two(value1 ?arg2 value2)->method_three(value1 ?arg2 value2)"
+    )
+    expected = (
+        "object_with_long_name\\\n"
+        "    ->method_one(\n"
+        "        value1\n"
+        "        ?arg2 value2\n"
+        "    )->method_two(\n"
+        "        value1\n"
+        "        ?arg2 value2\n"
+        "    )->method_three(\n"
+        "        value1\n"
+        "        ?arg2 value2\n"
+        "    )\n"
+    )
+    result = format_source(source, Options(width=25)).text
+    assert result == expected
+    assert format_source(result, Options(width=25)).text == result
+
+
+def test_long_property_chain_uses_same_backslash_rule() -> None:
+    source = "object_with_long_name~>method_one()~>method_two()"
+    expected = "object_with_long_name\\\n    ~>method_one()\\\n    ~>method_two()\n"
+    assert format_source(source, Options(width=30)).text == expected
+
+
 def test_simple_lambda_call_stays_single_line() -> None:
     source = '_AssertError(lambda(() ycJson::Decode("")) "decode: empty input errors")'
     assert format_source(source).text == source + "\n"

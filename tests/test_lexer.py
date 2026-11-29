@@ -54,6 +54,15 @@ def test_block_comment_is_unsupported() -> None:
     assert tokens[0].kind == "unsupported"
 
 
+def test_line_continuation_is_whitespace() -> None:
+    attached = lex("object\\\n    ->method()\n").tokens
+    assert [t.text for t in attached[:-1]] == ["object", "->method", "(", ")"]
+    assert all(t.unsupported is None for t in attached)
+    standalone = lex("foo()\\\nbar\n").tokens
+    assert [t.text for t in standalone[:-1]] == ["foo", "(", ")", "bar"]
+    assert all(t.unsupported is None for t in standalone)
+
+
 def test_eol_detection() -> None:
     assert lex("a\r\nb\r\n").eol == "\r\n"
     assert lex("a\nb\n").eol == "\n"

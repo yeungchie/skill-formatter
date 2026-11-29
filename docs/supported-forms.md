@@ -135,6 +135,32 @@ ycGeom::Path(list(0:0 2:0) ?width 2)
 ycGeom::Path(list(0:0 2:0) ?width 2)->toLegalPathPoints(?edge 1.5)
 ```
 
+方法链超出 `--line-width` 时，在 `->` / `~>` 前折行；换行后的行以 `->` / `~>` 开头时，上一行行末写 `\`：
+
+```lisp
+object_with_long_name->method_one()->method_two()->method_three()
+```
+
+```lisp
+object_with_long_name\
+    ->method_one()\
+    ->method_two()\
+    ->method_three()
+```
+
+方法调用参数自身需要换行时，参数行与闭括号行不加 `\`；下一个方法调用可以直接接在闭括号后：
+
+```lisp
+object_with_long_name\
+    ->method_one(
+        value1
+        ?arg2 value2
+    )->method_two(
+        value1
+        ?arg2 value2
+    )
+```
+
 ```lisp
 a~>b
 a->b
@@ -565,7 +591,7 @@ abc = 33  ; abc is a variable
 | 位域 | `x<3>` | 与比较运算符存在歧义 |
 | 注释阻碍转换 | `(foo ; c` 换行 `a)` | 转换会移动注释 |
 | 空格式调用 | `foo (a)` | 与 C 风格调用语义不同 |
-| 未知 `#` 前缀、行尾续行 | `#<...`、行尾 `\` | 读取器语法未确认 |
+| 未知 `#` 前缀 | `#<...` | 读取器语法未确认 |
 | 未闭合字符串/括号 | — | 直接报错，不产生输出 |
 
 ## 保守模式

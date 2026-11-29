@@ -377,15 +377,7 @@ class Renderer:
 
     def _render_binary(self, node: Node, indent: int) -> None:
         if node.value in {"->", "~>"}:
-            right_flat = self.flat(node.children[1])
-            reserve = len(node.value) + (len(right_flat) if right_flat is not None else 0)
-            self.reserve += reserve
-            try:
-                self.render(node.children[0], indent)
-            finally:
-                self.reserve -= reserve
-            self.out.write(node.value)
-            self.render(node.children[1], indent)
+            self._render_arrow_chain(node, indent)
             return
         flat = self.flat(node)
         if flat is not None and self._fits(flat):
@@ -402,6 +394,49 @@ class Renderer:
             tight = node.value in {"->", "~>"}
             self.out.write(node.value + ("" if tight else " "))
             self.render(right, indent + self.options.indent)
+
+    def _split_arrow_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
+        segments: list[tuple[str, Node]] = []
+        current = node
+        while current.kind == "binary" and current.value in {"->", "~>"}:
+            segments.append((current.value, current.children[1]))
+            current = current.children[0]
+        segments.reverse()
+        return current, segments
+
+    def _arrow_lead(self, op: str, node: Node) -> str:
+        if node.kind != "call":
+            flat = self.flat(node)
+            return op + flat if flat is not None else op
+        if not node.children:
+            return op + node.value + "()"
+        return op + node.value + "("
+
+    def _render_arrow_chain(self, node: Node, indent: int) -> None:
+        flat = self.flat(node)
+        if flat is not None and self._fits(flat):
+            self.out.write(flat)
+            return
+        base, segments = self._split_arrow_chain(node)
+        self.reserve += 1
+        try:
+            self.render(base, indent)
+        finally:
+            self.reserve -= 1
+        chain_indent = indent + self.options.indent
+        for op, rhs in segments:
+            rhs_flat = self.flat(rhs)
+            full = None if rhs_flat is None else op + rhs_flat
+            if full is not None and self._fits(full):
+                self.out.write(full)
+                continue
+            lead = self._arrow_lead(op, rhs)
+            if self.out.current.strip() and not self._fits(lead):
+                self.out.write("\\")
+                self.out.newline(chain_indent)
+            line_indent = len(self.out.current) - len(self.out.current.lstrip(" "))
+            self.out.write(op)
+            self.render(rhs, line_indent)
 
     def _render_index(self, node: Node, indent: int) -> None:
         base, index = node.children
@@ -813,7 +848,10 @@ class Renderer:
                 self.out.newline(indent)
                 return
         first = True
-        for arg, flat in zip(args, flats, strict=True):
+        index = 0
+        while index < len(args):
+            arg = args[index]
+            flat = flats[index]
             if arg.kind == "comment":
                 if arg.inline and not first:
                     self.out.write("  " + arg.value)
@@ -823,7 +861,25 @@ class Renderer:
                     self.out.write(arg.value)
                 self.out.newline(indent)
                 first = True
+                index += 1
                 continue
+            if (
+                arg.kind == "atom"
+                and arg.value.startswith("?")
+                and len(arg.value) > 1
+                and index + 1 < len(args)
+                and args[index + 1].kind != "comment"
+            ):
+                next_flat = flats[index + 1]
+                if flat is not None and next_flat is not None:
+                    pair = flat + " " + next_flat
+                    if indent + len(pair) + self.reserve <= self.options.width:
+                        if not first:
+                            self.out.newline(indent)
+                        self.out.write(pair)
+                        first = False
+                        index += 2
+                        continue
             if not first:
                 self.out.newline(indent)
             if flat is not None and indent + len(flat) + self.reserve <= self.options.width:
@@ -831,6 +887,7 @@ class Renderer:
             else:
                 self.render(arg, indent)
             first = False
+            index += 1
         if not first:
             self.out.newline(indent)
 
