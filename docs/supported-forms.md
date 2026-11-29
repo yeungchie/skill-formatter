@@ -116,11 +116,21 @@ myMacro((a b))
 
 除 `~>`/`->` 外，运算符只在作为空白分隔的独立原子时识别；`1:2`、`x=1` 等紧贴写法整体作为原子保留，不拆分、不合并。
 
-`~>` 与 `->` 是例外：它们识别紧贴写法，并统一输出为紧贴形式：
+`~>` 与 `->` 是例外：它们识别紧贴写法，并统一输出为紧贴形式。带括号的方法调用统一输出 `->`；不带括号的属性引用保持原符号：
 
 ```lisp
 a~>b
-a -> b
+a ~> b
+a~>b()
+obj~>field
+car(g_edge)->x()
+```
+
+```lisp
+a~>b
+a~>b
+a->b()
+obj~>field
 car(g_edge)->x()
 ```
 
@@ -135,7 +145,7 @@ ycGeom::Path(list(0:0 2:0) ?width 2)
 ycGeom::Path(list(0:0 2:0) ?width 2)->toLegalPathPoints(?edge 1.5)
 ```
 
-方法链超出 `--line-width` 时，在 `->` / `~>` 前折行；换行后的行以 `->` / `~>` 开头时，上一行行末写 `\`：
+方法链超出 `--line-width` 时，在 `->` `~>` 前折行；换行后的行以 `->` `~>` 开头时，上一行行末写 `\`：
 
 ```lisp
 object_with_long_name->method_one()->method_two()->method_three()
@@ -159,12 +169,6 @@ object_with_long_name\
         value1
         ?arg2 value2
     )
-```
-
-```lisp
-a~>b
-a->b
-car(g_edge)->x()
 ```
 
 `/`、`*`、`+`、`-` 等紧贴在后一个操作数前的写法也会识别，例如 `remainder(n 3600)/60` → `remainder(n 3600) / 60`。

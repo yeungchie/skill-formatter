@@ -270,7 +270,7 @@ class Parser:
                 rhs = self._atom_with_suffix(token.text[2:], token)
                 left = Node(
                     "binary",
-                    value=token.text[:2],
+                    value=self._arrow_value(token.text[:2], rhs),
                     children=[left, rhs],
                     start=left.start,
                     end=rhs.end,
@@ -318,9 +318,12 @@ class Parser:
             next_min = prec if assoc == "right" else prec + 1
             right = self.parse_expr(context, next_min, allow_convert)
             kind = "assign" if token.text in ASSIGN_OPS else "binary"
+            value = token.text
+            if kind == "binary" and value in {"->", "~>"}:
+                value = self._arrow_value(value, right)
             left = Node(
                 kind,
-                value=token.text,
+                value=value,
                 children=[left, right],
                 start=left.start,
                 end=right.end,
@@ -510,6 +513,9 @@ class Parser:
             return op, rest
         return None
 
+    def _arrow_value(self, op: str, rhs: Node) -> str:
+        return "->" if op == "~>" and rhs.kind == "call" else op
+
     def _atom_chain(self, token: Token) -> Node | None:
         parts = re.split(r"(~>|->)", token.text)
         if len(parts) < 3 or any(part == "" for part in parts):
@@ -528,7 +534,7 @@ class Parser:
             rhs = self._atom_with_suffix(name, token, attach=index + 2 == len(parts))
             left = Node(
                 "binary",
-                value=op,
+                value=self._arrow_value(op, rhs),
                 children=[left, rhs],
                 start=left.start,
                 end=rhs.end,

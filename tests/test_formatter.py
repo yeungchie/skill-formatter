@@ -247,10 +247,19 @@ def test_long_method_chain_keeps_keyword_pairs_together() -> None:
     assert format_source(result, Options(width=25)).text == result
 
 
-def test_long_property_chain_uses_same_backslash_rule() -> None:
+def test_long_tilde_method_chain_normalizes_to_arrow() -> None:
     source = "object_with_long_name~>method_one()~>method_two()"
-    expected = "object_with_long_name\\\n    ~>method_one()\\\n    ~>method_two()\n"
+    expected = "object_with_long_name\\\n    ->method_one()\\\n    ->method_two()\n"
     assert format_source(source, Options(width=30)).text == expected
+
+
+def test_tilde_arrow_normalizes_only_method_calls() -> None:
+    assert format_source("obj~>a()").text == "obj->a()\n"
+    assert format_source("obj~>a").text == "obj~>a\n"
+    assert format_source("obj->a").text == "obj->a\n"
+    assert format_source("obj->a()").text == "obj->a()\n"
+    assert format_source("obj~>a()->b()").text == "obj->a()->b()\n"
+    assert format_source("obj~>a->b()").text == "obj~>a->b()\n"
 
 
 def test_simple_lambda_call_stays_single_line() -> None:
