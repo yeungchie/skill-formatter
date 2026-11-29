@@ -14,6 +14,7 @@ CATEGORIES: tuple[str, ...] = (
     "align-assignments",
     "wrapping",
     "comments",
+    "end-marker",
 )
 
 DEFAULT_HANGING: tuple[str, ...] = (

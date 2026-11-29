@@ -107,6 +107,12 @@ def test_range_does_not_align_nested_assignment_group() -> None:
     assert result.text == "procedure(foo()\na = 1\nab = 2\n)\n"
 
 
+def test_range_does_not_add_end_marker() -> None:
+    source = "foo( 1 2 )\nbar( 3 4 )\n"
+    result = format_range(source, [(1, 2)])
+    assert result.text == "foo(1 2)\nbar(3 4)\n"
+
+
 def test_range_formats_multiple_forms_with_definition_blank_lines() -> None:
     source = "procedure(a()\n  1\n)\nfoo( 1 2 )\n\nprocedure(b()\n  2\n)\n"
     result = format_range(source, [(1, 4)])

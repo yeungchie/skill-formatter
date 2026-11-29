@@ -431,6 +431,27 @@ def test_top_level_statements_get_two_blank_lines() -> None:
     assert format_source(source).text == "foo(1)\n\n\nbar(2)\n\n\nbaz(3)\n"
 
 
+def test_end_marker_is_appended_by_default() -> None:
+    assert format_source("foo(1)\n", end_marker=True).text == "foo(1)\n\n\n; END\n"
+
+
+def test_end_marker_is_idempotent() -> None:
+    source = "foo(1)\n\n\n; END\n"
+    assert format_source(source, end_marker=True).text == source
+
+
+def test_end_marker_can_be_disabled() -> None:
+    categories = frozenset(CATEGORIES) - {"end-marker"}
+    assert (
+        format_source("foo(1)\n", Options(categories=categories), end_marker=True).text
+        == "foo(1)\n"
+    )
+
+
+def test_end_marker_skips_empty_input() -> None:
+    assert format_source("", end_marker=True).text == ""
+
+
 def test_top_level_assignment_groups_use_two_blank_lines_after_source_gap() -> None:
     source = "a = 1\nb = 2\n\nc = 3\n"
     assert format_source(source).text == "a = 1\nb = 2\n\n\nc = 3\n"

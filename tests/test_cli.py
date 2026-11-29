@@ -119,16 +119,16 @@ def test_write_in_place(tmp_path: Path) -> None:
     path.write_text('procedure(foo(a "t")\na = 1\n)\n', encoding="utf-8")
     result = run_cli(["format", "-w", str(path)])
     assert result.returncode == 0
-    assert 'procedure(foo(a "t")\n    a = 1\n)\n' == path.read_text(encoding="utf-8")
+    assert 'procedure(foo(a "t")\n    a = 1\n)\n\n\n; END\n' == path.read_text(encoding="utf-8")
 
 
-def test_format_prints_unchanged_file(tmp_path: Path) -> None:
+def test_format_prints_file_with_end_marker(tmp_path: Path) -> None:
     path = tmp_path / "x.il"
     source = "foo(1 2)\n"
     path.write_text(source, encoding="utf-8")
     result = run_cli(["format", str(path)])
     assert result.returncode == 0
-    assert result.stdout == source
+    assert result.stdout == "foo(1 2)\n\n\n; END\n"
 
 
 def test_format_rejects_multiple_stdout_inputs(tmp_path: Path) -> None:
@@ -191,7 +191,13 @@ def test_stdin_path_locates_config(tmp_path: Path) -> None:
         source,
     )
     assert result.returncode == 0
-    assert result.stdout == 'procedure(foo(a "t")\n  1\n)\n'
+    assert result.stdout == 'procedure(foo(a "t")\n  1\n)\n\n\n; END\n'
+
+
+def test_bare_stdin_does_not_add_end_marker() -> None:
+    result = run_cli(["format"], "foo( 1 2 )\n")
+    assert result.returncode == 0
+    assert result.stdout == "foo(1 2)\n"
 
 
 def test_cats_option_enables_listed_categories() -> None:
@@ -546,7 +552,7 @@ def test_directory_input_expands_recursively(tmp_path: Path) -> None:
 
 def test_check_reports_clean_result(tmp_path: Path) -> None:
     path = tmp_path / "a.il"
-    path.write_bytes(b"a = 1\n")
+    path.write_bytes(b"a = 1\n\n\n; END\n")
     result = run_cli(["--en", "check", str(path)])
     assert result.returncode == 0
     assert result.stdout.strip() == "All files are formatted."

@@ -1034,6 +1034,25 @@ def _apply_eol(lines: list[str], lexed: LexResult, options: Options) -> str:
     return text
 
 
+END_MARKER = "; END"
+
+
+def _has_end_marker(text: str) -> bool:
+    for line in reversed(text.splitlines()):
+        if line.strip():
+            return line.strip() == END_MARKER
+    return False
+
+
+def _ensure_end_marker(text: str, eol: str) -> str:
+    if _has_end_marker(text):
+        return text
+    body = text.rstrip("\r\n")
+    if not body.strip():
+        return text
+    return body + eol * 3 + END_MARKER + eol
+
+
 CLOSE_KINDS = {"rparen", "rbracket", "rbrace"}
 OPEN_KINDS = {"lparen", "lbracket", "lbrace"}
 
@@ -1132,6 +1151,7 @@ def format_source(
     *,
     top_level_spacing: bool = True,
     top_level: bool = True,
+    end_marker: bool = False,
 ) -> FormatResult:
     opts = (options or Options()).normalized()
     try:
@@ -1142,6 +1162,12 @@ def format_source(
         raise FormatError(parse_warnings[0])
     warnings = list(opts.warnings) + parse_warnings
 
+    def result(value: str) -> FormatResult:
+        if end_marker and opts.enabled("end-marker"):
+            eol = "\n" if opts.enabled("eol") else lexed.eol
+            value = _ensure_end_marker(value, eol)
+        return FormatResult(value, value != text, warnings, opaque)
+
     if opts.unknown == "conservative" and parse_warnings:
         output = _format_conservative(text, lexed, opts)
         try:
@@ -1150,7 +1176,7 @@ def format_source(
             raise FormatError(f"internal verification failed: {exc}") from exc
         if _canonical_without_opaque(root) != _canonical_without_opaque(out_root):
             raise FormatError("internal verification failed: structure changed")
-        return FormatResult(output, output != text, warnings, opaque)
+        return result(output)
 
     if not opts.enabled("wrapping"):
         output = _format_conservative(text, lexed, opts)
@@ -1160,7 +1186,7 @@ def format_source(
             raise FormatError(f"internal verification failed: {exc}") from exc
         if _canonical_without_opaque(root) != _canonical_without_opaque(out_root):
             raise FormatError("internal verification failed: structure changed")
-        return FormatResult(output, output != text, warnings, opaque)
+        return result(output)
 
     renderer = Renderer(opts, top_level_spacing=top_level_spacing, top_level=top_level)
     lines = renderer.render_root(root)
@@ -1175,7 +1201,7 @@ def format_source(
     if _comments(root) != _comments(out_root):
         raise FormatError("internal verification failed: comments changed")
 
-    return FormatResult(output, output != text, warnings, opaque)
+    return result(output)
 
 
 def _line_offsets(text: str) -> list[int]:
@@ -1202,6 +1228,7 @@ def _format_fragment(fragment: str, options: Options, *, top_level: bool) -> For
         replace(options, base_indent=base, warnings=[]),
         top_level_spacing=False,
         top_level=top_level,
+        end_marker=False,
     )
 
 

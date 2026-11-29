@@ -297,6 +297,7 @@ def _format_text(text: str, args: argparse.Namespace, options: Options) -> Forma
     opts = _apply_cli_options(args, options)
     if args.lines:
         return format_range(text, args.lines, opts)
+    end_marker = bool(args.paths) or bool(getattr(args, "stdin_path", None))
     top_level = True
     if opts.base_indent is None and not args.paths:
         base_indent = _auto_base_indent(text)
@@ -313,7 +314,7 @@ def _format_text(text: str, args: argparse.Namespace, options: Options) -> Forma
             config_path=opts.config_path,
             warnings=list(opts.warnings),
         )
-    return format_source(text, opts, top_level=top_level)
+    return format_source(text, opts, top_level=top_level, end_marker=end_marker)
 
 
 def _write_atomic(path: Path, text: str) -> None:
