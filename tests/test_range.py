@@ -93,6 +93,20 @@ def test_range_formats_multiple_top_level_forms() -> None:
     assert result.text == "foo(1 2)\nbar(3 4)\nbaz( 5 6 )\n"
 
 
+def test_range_aligns_top_level_assignment_group() -> None:
+    source = "a = 1\nab = 2  ; ab is a variable\nabc = 33  ; abc is a variable\nfoo(1)\n"
+    result = format_range(source, [(1, 3)])
+    assert result.text == (
+        "a   = 1\nab  = 2   ; ab is a variable\nabc = 33  ; abc is a variable\nfoo(1)\n"
+    )
+
+
+def test_range_does_not_align_nested_assignment_group() -> None:
+    source = "procedure(foo()\na = 1\nab = 2\n)\n"
+    result = format_range(source, [(2, 3)])
+    assert result.text == "procedure(foo()\na = 1\nab = 2\n)\n"
+
+
 def test_range_formats_multiple_forms_with_definition_blank_lines() -> None:
     source = "procedure(a()\n  1\n)\nfoo( 1 2 )\n\nprocedure(b()\n  2\n)\n"
     result = format_range(source, [(1, 4)])

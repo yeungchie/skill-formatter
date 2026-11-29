@@ -66,16 +66,19 @@ class LineBuilder:
 
 
 class Renderer:
-    def __init__(self, options: Options, top_level_spacing: bool = True) -> None:
+    def __init__(
+        self, options: Options, top_level_spacing: bool = True, top_level: bool = True
+    ) -> None:
         self.options = options
         self.top_level_spacing = top_level_spacing
+        self.top_level = top_level
         self.out = LineBuilder(options.base_indent or 0)
         self.reserve = 0
         self.node_info: dict[int, tuple[int, int, int]] = {}
 
     # -- public --------------------------------------------------------
     def render_root(self, root: Node) -> list[str]:
-        self.render(root, self.options.base_indent or 0, top=True)
+        self.render(root, self.options.base_indent or 0, top=self.top_level)
         return self.out.finish()
 
     def render_node(self, node: Node, indent: int) -> list[str]:
@@ -85,7 +88,7 @@ class Renderer:
     def render(self, node: Node, indent: int, top: bool = False) -> None:
         start_line = len(self.out.lines)
         if node.kind == "seq":
-            self._render_block(node.children, indent, top_level=top and self.top_level_spacing)
+            self._render_block(node.children, indent, top_level=top)
         elif node.kind in {"atom", "string"}:
             self.out.write(node.value)
         elif node.kind == "comment":
@@ -185,7 +188,7 @@ class Renderer:
                 self.out.newline(indent)
             blanks = 0
             if not first:
-                if top_level:
+                if top_level and self.top_level_spacing:
                     blanks = self._top_level_separator(children, index, previous_non_comment)
                 elif child.blank_before:
                     blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
@@ -1124,7 +1127,11 @@ def _format_conservative(text: str, lexed: LexResult, options: Options) -> str:
 
 
 def format_source(
-    text: str, options: Options | None = None, *, top_level_spacing: bool = True
+    text: str,
+    options: Options | None = None,
+    *,
+    top_level_spacing: bool = True,
+    top_level: bool = True,
 ) -> FormatResult:
     opts = (options or Options()).normalized()
     try:
@@ -1155,7 +1162,7 @@ def format_source(
             raise FormatError("internal verification failed: structure changed")
         return FormatResult(output, output != text, warnings, opaque)
 
-    renderer = Renderer(opts, top_level_spacing=top_level_spacing)
+    renderer = Renderer(opts, top_level_spacing=top_level_spacing, top_level=top_level)
     lines = renderer.render_root(root)
     output = _apply_eol(lines, lexed, opts)
 
@@ -1186,7 +1193,7 @@ def _fragment_indent(fragment: str) -> int:
     return 0
 
 
-def _format_fragment(fragment: str, options: Options) -> FormatResult:
+def _format_fragment(fragment: str, options: Options, *, top_level: bool) -> FormatResult:
     base = options.base_indent
     if base is None:
         base = _fragment_indent(fragment)
@@ -1194,6 +1201,7 @@ def _format_fragment(fragment: str, options: Options) -> FormatResult:
         fragment,
         replace(options, base_indent=base, warnings=[]),
         top_level_spacing=False,
+        top_level=top_level,
     )
 
 
@@ -1221,6 +1229,18 @@ def _core_span(text: str, start: int, end: int) -> tuple[int, int] | None:
     core_start = start + sum(len(line) for line in lines[:lead])
     core_end = start + sum(len(line) for line in lines[:trail])
     return core_start, core_end
+
+
+def _is_top_level_span(root: Node, start: int, end: int) -> bool:
+    """True when the span contains whole top-level forms and does not cut into one."""
+    for child in root.children:
+        if child.kind == "comment":
+            continue
+        if child.end <= start or child.start >= end:
+            continue
+        if not (start <= child.start and child.end <= end):
+            return False
+    return True
 
 
 def _verification_problem(root: Node, output: str) -> str | None:
@@ -1267,8 +1287,9 @@ def format_range(
             continue
         core_start, core_end = core
         fragment = text[core_start:core_end]
+        top_level = _is_top_level_span(root, core_start, core_end)
         try:
-            result = _format_fragment(fragment, opts)
+            result = _format_fragment(fragment, opts, top_level=top_level)
         except FormatError as exc:
             line = text.count("\n", 0, core_start) + 1
             warnings.append(f"line {line}: {exc}; selection left unchanged")
