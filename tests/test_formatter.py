@@ -18,6 +18,13 @@ from skfmt.config import load_config
         ("(a + b)", "(a + b)\n"),
         ("!(a && b)", "!(a && b)\n"),
         ("a~>b", "a~>b\n"),
+        ("x=1", "x = 1\n"),
+        ("x =1", "x = 1\n"),
+        ("x= 1", "x = 1\n"),
+        ("x += 1", "x += 1\n"),
+        ("x+=1", "x += 1\n"),
+        ("x := 1", "x := 1\n"),
+        ("obj->x=1", "obj->x = 1\n"),
         ("a ~> b", "a~>b\n"),
         ("car(g_edge)->x()", "car(g_edge)->x()\n"),
         ("x = remainder(n 3600)/60", "x = remainder(n 3600) / 60\n"),
@@ -403,7 +410,7 @@ def test_assignments_align_without_blank_lines() -> None:
 
 def test_assignment_alignment_groups_break_on_blank_lines_and_other_forms() -> None:
     source = "a = 1\nab = 2\n\nc = 3\nd = 4\nfoo(1)\ne = 5\n"
-    expected = "a  = 1\nab = 2\n\nc = 3\nd = 4\n\n\nfoo(1)\n\n\ne = 5\n"
+    expected = "a  = 1\nab = 2\n\n\nc = 3\nd = 4\n\n\nfoo(1)\n\n\ne = 5\n"
     assert format_source(source).text == expected
 
 
@@ -412,9 +419,14 @@ def test_top_level_statements_get_two_blank_lines() -> None:
     assert format_source(source).text == "foo(1)\n\n\nbar(2)\n\n\nbaz(3)\n"
 
 
-def test_top_level_assignment_groups_keep_one_blank_line() -> None:
+def test_top_level_assignment_groups_use_two_blank_lines_after_source_gap() -> None:
     source = "a = 1\nb = 2\n\nc = 3\n"
-    assert format_source(source).text == "a = 1\nb = 2\n\nc = 3\n"
+    assert format_source(source).text == "a = 1\nb = 2\n\n\nc = 3\n"
+
+
+def test_adjacent_assignments_stay_adjacent() -> None:
+    source = "a = 1\nb = 2\nc = 3\n"
+    assert format_source(source).text == source
 
 
 def test_top_level_comment_stays_with_following_statement() -> None:

@@ -83,7 +83,7 @@ def test_range_is_idempotent_with_boundary_blank_lines() -> None:
 
 def test_range_can_format_a_top_level_form() -> None:
     result = format_range(SOURCE, [(2, 9)])
-    assert "    let((x)\n        x=1\n" in result.text
+    assert "    let((x)\n        x = 1\n" in result.text
     assert result.text.startswith('useNamespace("x")\nprocedure(foo(a "t")\n')
 
 

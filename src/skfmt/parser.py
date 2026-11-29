@@ -72,6 +72,8 @@ BINARY: dict[str, tuple[int, str]] = {
     ":=": (10, "right"),
 }
 ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "**=", "|=", "&=", ":="}
+ASSIGN_ATOM = re.compile(r"(?<![=!<>~])(\*\*=|:=|\+=|-=|\*=|/=|\|=|&=|=)(?![=>])")
+ASSIGN_PREFIX = ("**=", ":=", "+=", "-=", "*=", "/=", "|=", "&=", "=")
 UNARY = {"!", "~", "-", "++", "--"}
 
 SPECIAL_FORMS = {
@@ -122,7 +124,7 @@ class ParseResult:
 
 class Parser:
     def __init__(self, tokens: list[Token], source: str) -> None:
-        self.tokens = tokens
+        self.tokens = list(tokens)
         self.source = source
         self.i = 0
         self.warnings: list[str] = []
@@ -277,24 +279,57 @@ class Parser:
                     line=left.line,
                 )
                 continue
+            leading_assign = None
+            for op in ASSIGN_PREFIX:
+                if not token.text.startswith(op) or len(token.text) == len(op):
+                    continue
+                if op == "=" and token.text.startswith(("==", "=>")):
+                    continue
+                leading_assign = (op, token.text[len(op) :])
+                break
+            if leading_assign is not None:
+                op, rest = leading_assign
+                self.take()
+                self.tokens.insert(
+                    self.i,
+                    Token(
+                        kind="atom",
+                        text=rest,
+                        start=token.start + len(op),
+                        end=token.end,
+                        line=token.line,
+                        col=token.col + len(op),
+                    ),
+                )
+                right = self.parse_expr(context, 10, allow_convert)
+                left = Node(
+                    "assign",
+                    value=op,
+                    children=[left, right],
+                    start=left.start,
+                    end=right.end,
+                    line=left.line,
+                )
+                continue
             leading_op = None
-            for op in ("/", "*", "+", "-", "%", "&&", "||", "==", "!="):
-                if token.text.startswith(op) and len(token.text) > len(op) and token.gap == "":
-                    info = BINARY.get(op)
-                    if info is None or info[0] < min_prec:
+            if token.text not in ASSIGN_OPS:
+                for op in ("/", "*", "+", "-", "%", "&&", "||", "==", "!="):
+                    if token.text.startswith(op) and len(token.text) > len(op) and token.gap == "":
+                        info = BINARY.get(op)
+                        if info is None or info[0] < min_prec:
+                            break
+                        self.take()
+                        rhs = self._atom_with_suffix(token.text[len(op) :], token)
+                        left = Node(
+                            "binary",
+                            value=op,
+                            children=[left, rhs],
+                            start=left.start,
+                            end=rhs.end,
+                            line=left.line,
+                        )
+                        leading_op = op
                         break
-                    self.take()
-                    rhs = self._atom_with_suffix(token.text[len(op) :], token)
-                    left = Node(
-                        "binary",
-                        value=op,
-                        children=[left, rhs],
-                        start=left.start,
-                        end=rhs.end,
-                        line=left.line,
-                    )
-                    leading_op = op
-                    break
             if leading_op is not None:
                 continue
             if token.text in {"++", "--"} and token is not self.tokens[self.i - 1]:
@@ -338,6 +373,10 @@ class Parser:
             raise ParseIssue("comment in expression")
         if token.kind == "atom":
             if context == Context.CODE:
+                parts = self._assignment_parts(token)
+                if parts is not None:
+                    self._replace_current_token(parts)
+                    return self.parse_expr(context, 0, allow_convert)
                 split = self._attached_unary(token)
                 if split is not None:
                     op, rest = split
@@ -515,6 +554,35 @@ class Parser:
 
     def _arrow_value(self, op: str, rhs: Node) -> str:
         return "->" if op == "~>" and rhs.kind == "call" else op
+
+    def _assignment_parts(self, token: Token) -> list[tuple[str, int]] | None:
+        match = ASSIGN_ATOM.search(token.text)
+        if match is None or match.start() == 0:
+            return None
+        left = token.text[: match.start()]
+        op = match.group()
+        right = token.text[match.end() :]
+        parts = [(left, 0), (op, match.start())]
+        if right:
+            parts.append((right, match.end()))
+        return parts
+
+    def _replace_current_token(self, parts: list[tuple[str, int]]) -> None:
+        token = self.peek()
+        replacement = [
+            Token(
+                kind="atom",
+                text=text,
+                start=token.start + offset,
+                end=token.start + offset + len(text),
+                line=token.line,
+                col=token.col + offset,
+                gap=token.gap if index == 0 else "",
+                blank_before=token.blank_before if index == 0 else 0,
+            )
+            for index, (text, offset) in enumerate(parts)
+        ]
+        self.tokens[self.i : self.i + 1] = replacement
 
     def _atom_chain(self, token: Token) -> Node | None:
         parts = re.split(r"(~>|->)", token.text)

@@ -40,7 +40,7 @@ endif
 call setline(1, ['procedure(foo(a "t")', '    let((x)', '        x=1', '    )', ')'])
 2,4SkfmtRange
 let s:lines = getline(1, '$')
-if s:lines[1] != '    let((x)' || s:lines[2] != '        x=1' || s:lines[3] != '    )'
+if s:lines[1] != '    let((x)' || s:lines[2] != '        x = 1' || s:lines[3] != '    )'
   call s:Fail('range formatting: ' . string(s:lines))
 endif
 

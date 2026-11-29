@@ -219,7 +219,7 @@ class Renderer:
             return 2 if child.blank_before else 0
         target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
-            return 1 if child.blank_before else 0
+            return 2 if child.blank_before else 0
         return 2
 
     def _is_assignment(self, node: Node) -> bool:
