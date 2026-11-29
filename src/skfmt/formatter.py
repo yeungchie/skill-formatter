@@ -191,7 +191,11 @@ class Renderer:
                     blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
             if blanks:
                 self.out.lines.extend([""] * blanks)
-            if self.options.enabled("align-assignments") and self._is_assignment(child):
+            if (
+                top_level
+                and self.options.enabled("align-assignments")
+                and self._is_assignment(child)
+            ):
                 rows, end = self._assignment_rows(children, index)
                 if len(rows) > 1:
                     if not self._render_aligned_assignments(rows, indent):

@@ -414,6 +414,18 @@ def test_assignment_alignment_groups_break_on_blank_lines_and_other_forms() -> N
     assert format_source(source).text == expected
 
 
+def test_assignment_alignment_only_applies_at_top_level() -> None:
+    source = "procedure(a()\na = 1\nab = 2  ; ab is a variable\nabc = 33  ; abc is a variable\n)\n"
+    expected = (
+        "procedure(a()\n"
+        "    a = 1\n"
+        "    ab = 2  ; ab is a variable\n"
+        "    abc = 33  ; abc is a variable\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+
+
 def test_top_level_statements_get_two_blank_lines() -> None:
     source = "foo(1)\nbar(2)\nbaz(3)\n"
     assert format_source(source).text == "foo(1)\n\n\nbar(2)\n\n\nbaz(3)\n"
