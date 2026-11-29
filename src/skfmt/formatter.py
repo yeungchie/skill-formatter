@@ -118,7 +118,7 @@ class Renderer:
                 self.out.write(node.value)
             else:
                 self.out.write(node.value)
-                if self._unary_needs_parens(node.children[0]):
+                if self._unary_needs_parens(node.value, node.children[0]):
                     self.out.write("(")
                     self.render(node.children[0], indent)
                     self.out.write(")")
@@ -145,7 +145,12 @@ class Renderer:
             return None
         return flat
 
-    def _unary_needs_parens(self, node: Node) -> bool:
+    def _unary_needs_parens(self, op: str, node: Node) -> bool:
+        if op in {"!", "~"}:
+            if node.kind == "call":
+                return False
+            if node.kind == "binary" and node.value in {"->", "~>"}:
+                return False
         return node.kind in {"binary", "assign", "call", "plist"}
 
     def _render_comment(self, node: Node, indent: int) -> None:
@@ -228,12 +233,9 @@ class Renderer:
         prev = children[index - 1] if index else None
         if prev is not None and prev.kind == "comment" and not prev.inline:
             return 1 if child.blank_before else 0
-        target = child
         if child.kind == "comment":
-            for later in children[index + 1 :]:
-                if later.kind != "comment":
-                    target = later
-                    break
+            return 2 if child.blank_before else 0
+        target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
             return 1 if child.blank_before else 0
         return 2
@@ -331,10 +333,10 @@ class Renderer:
             self.out.write("}")
             return
         self.out.write("(")
-        align = len(self.out.current)
+        child_indent = indent + self.options.indent
         if node.children:
-            self.out.newline(align)
-            self._render_block(node.children, align)
+            self.out.newline(child_indent)
+            self._render_block(node.children, child_indent)
         self.out.newline(indent)
         self.out.write(")")
 
@@ -366,10 +368,10 @@ class Renderer:
             self.out.write(flat)
             return
         self.out.write("(")
-        align = len(self.out.current)
+        child_indent = indent + self.options.indent
         if node.children:
-            self.out.newline(align)
-            self._render_block(node.children, align)
+            self.out.newline(child_indent)
+            self._render_block(node.children, child_indent)
         self.out.newline(indent)
         self.out.write(")")
 
@@ -543,7 +545,7 @@ class Renderer:
         self.out.write(node.value + "(")
         if node.value in self.options.hanging:
             self.out.write(self._inner_pad())
-            self._render_bindings(args[0], indent)
+            self._render_bindings(args[0], indent + self.options.indent)
         else:
             self.out.newline(indent + self.options.indent)
             self._render_bindings(args[0], indent + self.options.indent)
@@ -869,7 +871,7 @@ class Renderer:
             if operand is None:
                 return None
             if node.kind == "unary":
-                if self._unary_needs_parens(node.children[0]):
+                if self._unary_needs_parens(node.value, node.children[0]):
                     left, right = self._pad_pair(operand)
                     operand = f"({left}{operand}{right})"
                 return node.value + operand
@@ -920,8 +922,6 @@ class Renderer:
                 pass
             else:
                 return None
-        if node.value == "lambda" and len(node.children) > 1:
-            return None
         if node.value == "if" and any(
             c.kind == "atom" and c.value in {"then", "else"} for c in node.children
         ):

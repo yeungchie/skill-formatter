@@ -69,8 +69,9 @@ BINARY: dict[str, tuple[int, str]] = {
     "**=": (10, "right"),
     "|=": (10, "right"),
     "&=": (10, "right"),
+    ":=": (10, "right"),
 }
-ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "**=", "|=", "&="}
+ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "**=", "|=", "&=", ":="}
 UNARY = {"!", "~", "-", "++", "--"}
 
 SPECIAL_FORMS = {
@@ -248,9 +249,23 @@ class Parser:
 
         while True:
             token = self.peek()
+            if token.kind == "lbracket" and token.gap == "":
+                self.take()
+                index = self.parse_expr(Context.CODE, 0, True)
+                close = self.take()
+                if close.kind != "rbracket":
+                    raise ParseIssue("expected ']'")
+                left = Node(
+                    "index",
+                    children=[left, index],
+                    start=left.start,
+                    end=close.end,
+                    line=left.line,
+                )
+                continue
             if token.kind != "atom":
                 break
-            if token.text[:2] in {"->", "~>"} and len(token.text) > 2 and token.gap == "":
+            if token.text[:2] in {"->", "~>"} and len(token.text) > 2:
                 self.take()
                 rhs = self._atom_with_suffix(token.text[2:], token)
                 left = Node(
@@ -319,6 +334,32 @@ class Parser:
         if token.kind == "comment":
             raise ParseIssue("comment in expression")
         if token.kind == "atom":
+            if context == Context.CODE:
+                split = self._attached_unary(token)
+                if split is not None:
+                    op, rest = split
+                    self.take()
+                    self.tokens.insert(
+                        self.i,
+                        Token(
+                            kind="atom",
+                            text=rest,
+                            start=token.start + len(op),
+                            end=token.end,
+                            line=token.line,
+                            col=token.col + len(op),
+                        ),
+                    )
+                    operand = self.parse_expr(context, 85, allow_convert)
+                    return Node(
+                        "unary",
+                        value=op,
+                        children=[operand],
+                        start=token.start,
+                        end=operand.end,
+                        line=token.line,
+                        blank_before=token.blank_before,
+                    )
             if ("->" in token.text or "~>" in token.text) and token.text not in {"->", "~>"}:
                 self.take()
                 chain = self._atom_chain(token)
@@ -454,6 +495,21 @@ class Parser:
     def _can_start(self, token: Token) -> bool:
         return token.kind in {"atom", "string", "prefix", "lparen", "lbracket", "lbrace"}
 
+    def _attached_unary(self, token: Token) -> tuple[str, str] | None:
+        text = token.text
+        if text in BINARY or text in UNARY or text.startswith(("->", "~>")):
+            return None
+        for op in ("++", "--", "!", "~"):
+            if not text.startswith(op) or len(text) == len(op):
+                continue
+            rest = text[len(op) :]
+            if op == "!" and rest.startswith("="):
+                return None
+            if op == "~" and rest[0] in "&^|>":
+                return None
+            return op, rest
+        return None
+
     def _atom_chain(self, token: Token) -> Node | None:
         parts = re.split(r"(~>|->)", token.text)
         if len(parts) < 3 or any(part == "" for part in parts):
@@ -542,6 +598,20 @@ class Parser:
                 self.take()
             head_tok = self.peek()
             if head_tok.kind == "atom":
+                if self._attached_unary(head_tok) is not None:
+                    self.i = head_index
+                    expr = self.parse_expr(Context.CODE, 0, allow_convert)
+                    close = self.take()
+                    if close.kind != "rparen":
+                        raise ParseIssue("expected ')'")
+                    return Node(
+                        "group",
+                        children=[expr],
+                        start=open_tok.start,
+                        end=close.end,
+                        line=open_tok.line,
+                        blank_before=open_tok.blank_before,
+                    )
                 if head_tok.text in BINARY or head_tok.text in UNARY:
                     raise OperatorHead(f"operator-headed list '({head_tok.text} ...'")
                 if head_tok.text in {"t", "nil"} or _is_number(head_tok.text):
@@ -593,8 +663,9 @@ class Parser:
                 if depth == 0:
                     return False
                 depth -= 1
-            elif depth == 0 and token.kind == "atom" and token.text in BINARY:
-                return True
+            elif depth == 0 and token.kind == "atom":
+                if token.text in BINARY or token.text[:2] in {"->", "~>"}:
+                    return True
             index += 1
         return False
 

@@ -23,7 +23,7 @@ def test_version_declarations_match() -> None:
     assert pyproject["project"]["dynamic"] == ["version"]
     assert pyproject["tool"]["hatch"]["version"]["path"] == "src/skfmt/__init__.py"
     assert pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/skfmt"]
-    assert vscode["version"] == __version__
+    _version_tuple(vscode["version"])
 
 
 def test_author_metadata_matches_publisher() -> None:

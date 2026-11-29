@@ -180,6 +180,85 @@ def test_nested_calls_break_outermost_first() -> None:
     assert "foo2(foo3(" not in result
 
 
+def test_arrow_method_call_with_arguments_stays_one_unit() -> None:
+    source = (
+        "_AssertError(lambda(() ycGeom::Path(list(0:0 2:0) ?width 2)\n"
+        "    ->toLegalPathPoints(?edge 1.5) t)\n"
+        '    "x")\n'
+    )
+    expected = (
+        "_AssertError(lambda(() ycGeom::Path(list(0:0 2:0) ?width 2)"
+        '->toLegalPathPoints(?edge 1.5) t) "x")\n'
+    )
+    assert format_source(source).text == expected
+
+
+def test_grouped_arrow_method_call_keeps_group() -> None:
+    source = "(ycGeom::Path(list(0:0 10:0) ?width 2)->toSkill())"
+    assert format_source(source).text == source + "\n"
+    source = "let(((s (ycGeom::Path(list(0:0 10:0) ?width 2)->toSkill())))\n    s\n)"
+    expected = "let(((s (ycGeom::Path(list(0:0 10:0) ?width 2)->toSkill())))\n    s\n)\n"
+    assert format_source(source).text == expected
+
+
+def test_chained_index_stays_attached() -> None:
+    assert format_source('v["server"]["host"]').text == 'v["server"]["host"]\n'
+    assert format_source("a[0][1]").text == "a[0][1]\n"
+
+
+def test_place_assignment_stays_one_expression() -> None:
+    source = "car(data->items) := cons(g_value car(data->items))"
+    assert format_source(source).text == source + "\n"
+
+
+def test_simple_lambda_call_stays_single_line() -> None:
+    source = '_AssertError(lambda(() ycJson::Decode("")) "decode: empty input errors")'
+    assert format_source(source).text == source + "\n"
+
+
+def test_attached_unary_operators_are_not_calls() -> None:
+    assert format_source("(!state)").text == "(!state)\n"
+    assert format_source("(!eq(a b))").text == "(!eq(a b))\n"
+    assert format_source("!eq(a b)").text == "!eq(a b)\n"
+    assert format_source("!obj->isReady()").text == "!obj->isReady()\n"
+    assert format_source("~mask").text == "~mask\n"
+    assert format_source("++i").text == "++i\n"
+    assert format_source("--i").text == "--i\n"
+    assert format_source("'!foo").text == "'!foo\n"
+
+
+def test_lambda_with_simple_body_stays_single_line() -> None:
+    source = '_AssertError(lambda(() tab->row(2) t) "table: row beyond end errors")'
+    assert format_source(source).text == source + "\n"
+
+
+def test_quoted_list_with_comments_uses_block_indent() -> None:
+    source = "mapcar('symbolToString '(\n    ; c\n    A  ; x\n    B\n))\n"
+    expected = (
+        "mapcar(\n    'symbolToString\n    '(\n        ; c\n        A  ; x\n        B\n    )\n)\n"
+    )
+    assert format_source(source).text == expected
+
+
+def test_long_binding_list_uses_block_indent() -> None:
+    source = "let((alpha beta gamma delta epsilon zeta eta theta)\nbody\n)\n"
+    expected = (
+        "let((\n"
+        "        alpha\n"
+        "        beta\n"
+        "        gamma\n"
+        "        delta\n"
+        "        epsilon\n"
+        "        zeta\n"
+        "        eta\n"
+        "        theta\n"
+        "    )\n"
+        "    body\n"
+        ")\n"
+    )
+    assert format_source(source, Options(width=40)).text == expected
+
+
 def test_errset_brace_follows_call_wrapping() -> None:
     source = "errset({ nil ,@l_body } nil)"
     assert format_source(source).text == "errset({nil ,@l_body} nil)\n"
@@ -258,6 +337,13 @@ def test_top_level_assignment_groups_keep_one_blank_line() -> None:
 
 def test_top_level_comment_stays_with_following_statement() -> None:
     source = "foo(1)\n; doc\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n; doc\nbar(2)\n"
+
+
+def test_top_level_comment_keeps_two_blank_lines_when_source_has_gap() -> None:
+    source = "foo(1)\n\n; doc\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
+    source = "foo(1)\n\n\n\n; doc\nbar(2)\n"
     assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
 
 
