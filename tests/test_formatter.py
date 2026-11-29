@@ -130,6 +130,37 @@ def test_two_blank_lines_between_definitions() -> None:
     assert format_source(source).text == expected
 
 
+def test_nested_definitions_keep_source_blank_lines() -> None:
+    source = "procedure(outer()\nprocedure(inner1()\n1\n)\nprocedure(inner2()\n2\n)\n)\n"
+    expected = (
+        "procedure(outer()\n"
+        "    procedure(inner1()\n"
+        "        1\n"
+        "    )\n"
+        "    procedure(inner2()\n"
+        "        2\n"
+        "    )\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+
+
+def test_nested_definitions_collapse_multiple_blank_lines_to_one() -> None:
+    source = "procedure(outer()\nprocedure(inner1()\n1\n)\n\n\n\nprocedure(inner2()\n2\n)\n)\n"
+    expected = (
+        "procedure(outer()\n"
+        "    procedure(inner1()\n"
+        "        1\n"
+        "    )\n"
+        "\n"
+        "    procedure(inner2()\n"
+        "        2\n"
+        "    )\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+
+
 def test_list_wraps_one_element_per_line() -> None:
     assert format_source("list(1 2 3333)").text == "list(1 2 3333)\n"
     assert format_source("list(1 2 3333)", Options(width=13)).text == (

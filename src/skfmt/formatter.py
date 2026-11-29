@@ -184,27 +184,11 @@ class Renderer:
             if not first or self.out.current.strip():
                 self.out.newline(indent)
             blanks = 0
-            definition_needs_two = False
             if not first:
                 if top_level:
                     blanks = self._top_level_separator(children, index, previous_non_comment)
-                else:
-                    leading_comment = False
-                    if child.kind == "comment":
-                        for later in children[index + 1 :]:
-                            if later.kind != "comment":
-                                leading_comment = self._is_definition(later)
-                                break
-                    definition_needs_two = (
-                        self.options.enabled("blank-lines")
-                        and previous_non_comment is not None
-                        and self._is_definition(previous_non_comment)
-                        and (self._is_definition(child) or leading_comment)
-                    )
-                    if definition_needs_two:
-                        blanks = 2
-                    elif child.blank_before:
-                        blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
+                elif child.blank_before:
+                    blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
             if blanks:
                 self.out.lines.extend([""] * blanks)
             if self.options.enabled("align-assignments") and self._is_assignment(child):
@@ -217,9 +201,7 @@ class Renderer:
                     index = end
                     continue
             self.render(child, indent)
-            if definition_needs_two and child.kind == "comment":
-                previous_non_comment = None
-            elif child.kind != "comment":
+            if child.kind != "comment":
                 previous_non_comment = child
             first = False
             index += 1
