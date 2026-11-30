@@ -9,24 +9,16 @@
 需要 Python 3.12+ 与 [uv](https://docs.astral.sh/uv/)。
 
 ```sh
-git clone <repo>
-cd skill-formatter
-uv tool install '.[full]'    # 带帮助美化
-# 或：uv tool install .     # 零第三方依赖，纯文本
-uv tool list          # 应显示 skfmt
+uv tool install 'skfmt[full]'   # 带帮助美化
+# 或：uv tool install skfmt    # 零第三方依赖，纯文本
+uv tool list                    # 应显示 skfmt
 ```
 
-发布到 PyPI 后也可以直接临时运行：
+不安装也可以临时运行：
 
 ```sh
-uvx --from 'skfmt[full]' skfmt --version  # 带美化
-uvx skfmt --version                       # 零第三方依赖
-```
-
-开发环境：
-
-```sh
-uv sync --dev
+uvx --from 'skfmt[full]' skfmt --version
+uvx skfmt --version
 ```
 
 `rich` / `rich-argparse` 只影响帮助与配置模板的显示；不装 `[full]` 时，格式化、检查、diff、配置读写与退出码完全一致。
@@ -105,16 +97,6 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 帮助信息支持中文/英文：按 `SKFMT_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANGUAGE`、`LANG` 与系统默认语言自动选择；也可用互斥的 `--zh` / `--en` 强制指定。它们可写在子命令前后，例如 `skfmt --zh check` 与 `skfmt check --zh` 等价。这两个开关只影响帮助、警告与诊断，不改变格式化结果。
 
-帮助只介绍工具用途、子命令与选项；退出码、语言检测和实现取舍等细节留在本文档。
-
-## 版本与兼容性
-
-- 当前发布版本：`0.1.0`（PyPI、VS Code Marketplace、GitHub）。
-- CLI 用 `skfmt --version` 输出 `skfmt <版本>`。
-- VS Code 扩展与 Vim 插件在格式化前运行解析到的命令的 `--version`，当前最低要求 `>= 0.1.0`；版本过低或无法解析时拒绝格式化并提示升级。
-- 升级 CLI：`uv tool install --force '.[full]'`（或 `uvx skfmt`）。VS Code 需重载窗口；Vim 执行 `:SkfmtRefresh`。
-- 各版本的用户可见变化见 [CHANGELOG.md](CHANGELOG.md)。
-
 `config` 子命令：
 
 | 子命令 | 说明 |
@@ -131,7 +113,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | 分类 | 作用 |
 | --- | --- |
 | `eol` | LF、去行尾空白、结尾换行 |
-| `blank-lines` | 连续空行压成一个；顶层注释组前后两空行，块内注释组前一空行 |
+| `blank-lines` | 连续空行压成一个；注释组前空行，组后按源间距 |
 | `indent` | 4 空格结构缩进 |
 | `spacing` | 行内单空格、尾注释前两空格 |
 | `tight-brackets` | 括号内侧紧贴：`foo(a b)`、`{x y}`、`x[i]`；关闭后写 `foo( a b )`、`{ x y }`、`x[ i ]` |
@@ -152,7 +134,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 `safety.unknown = "conservative"` 只适用于整文件格式化；与 `--lines` 组合且遇到未确认语法时会报错。
 
-顶层语句之间固定保留两个空行；连续赋值语句成组保持相邻（源中已有空行则压成一个）；紧贴语句的注释随该语句移动。选区片段不套用该规则。
+顶层语句之间固定保留两个空行；连续赋值语句成组保持相邻（源中已有空行则压成一个）；注释组前保留空行，注释与下方语句的间距按源中是否有空行决定。选区片段不套用该规则。
 
 ## 配置
 
@@ -206,7 +188,13 @@ skfmt config trace                          # 查看生效文件
 
 ### VS Code
 
-扩展位于 `editors/vscode/`，声明 `skill` 语言并注册文档/选区格式化器；不自动关联 `.il`/`.ils`，也不设置默认 formatter。
+在 VS Code 扩展市场搜索 `SKILL Formatter` 安装，或执行：
+
+```sh
+code --install-extension YEUNGCHIE.skfmt
+```
+
+扩展声明 `skill` 语言并注册文档/选区格式化器；不自动关联 `.il`/`.ils`，也不设置默认 formatter。
 
 VS Code 自带的 `Shift+Alt+F` 是 Format Document，格式化整个文件；Format Selection 的标准快捷键是 `Ctrl+K Ctrl+F`（macOS `Cmd+K Cmd+F`），只格式化选中行。扩展遵循这两套标准快捷键，不覆盖、不占用 `Ctrl+Shift+F`；如需其他键位，可自行在 `keybindings.json` 中绑定 `skfmt.formatSelection`。
 
@@ -243,42 +231,27 @@ Format Selection 只格式化选中的完整行，不会扩展到外层 form；�
 | `skfmt.timeoutMs` | 单次格式化超时（毫秒） |
 | `skfmt.enableRangeFormatting` | 是否启用 Format Selection |
 
-```sh
-cd editors/vscode
-npm install
-npm run compile
-npm run package
-code --install-extension skfmt-0.1.0.vsix
-```
-
-扩展优先使用 PATH 上的 `skfmt`；找不到时自动尝试 `uvx skfmt`。需要固定路径时再设置 `skfmt.executablePath`。
-
-扩展只负责调用 CLI；升级插件或本仓库后，务必同步更新已安装的 CLI，否则 VS Code 仍会调用旧版 `skfmt`：
-
-```sh
-cd skill-formatter
-uv tool install --force .
-```
+扩展优先使用 PATH 上的 `skfmt`；找不到时自动尝试 `uvx skfmt`。需要固定路径时再设置 `skfmt.executablePath`。升级 CLI 后重载窗口即可。
 
 选区格式化还会校验实际改动范围；若 CLI 试图修改选区外文本，扩展会拒绝本次编辑并在输出面板说明。
 
 ### Vim（7.4+）
 
-插件位于 `editors/vim/`。完整安装、配置与排错见 [editors/vim/README.md](https://github.com/yeungchie/skill-formatter/blob/main/editors/vim/README.md)。
+Vim 插件在仓库的 `editors/vim/` 目录。完整安装、配置与排错见 [editors/vim/README.md](https://github.com/yeungchie/skill-formatter/blob/main/editors/vim/README.md)。
 
 先安装 CLI：
 
 ```sh
-cd skill-formatter
-uv tool install .
+uv tool install 'skfmt[full]'
 skfmt --version
 ```
 
 Vim 7.4 手动安装（Unix 示例；Windows 把 `~/.vim` 换成 `~/vimfiles`）：
 
 ```sh
+git clone https://github.com/yeungchie/skill-formatter
 mkdir -p ~/.vim
-cp -R /path/to/skill-formatter/editors/vim/* ~/.vim/
+cp -R skill-formatter/editors/vim/* ~/.vim/
 vim -Nu NONE -c 'helptags ~/.vim/doc' -c 'q'
 ```
 
@@ -310,30 +283,6 @@ vim -Nu NONE -c 'helptags ~/.vim/doc' -c 'q'
 - 只调整空白与 C/S 调用括号位置；不把 `if` 改 `when`、不把 `strcat` 改 `lsprintf`。
 - 写入前重新解析输出，比较规范化 AST 与注释；不一致立即退出且不写文件。
 - 未确认语法、运算符头列表、非符号头、块注释、竖线符号、位域、未知 `#` 前缀等：默认 `opaque` 下含它的顶层 form 原样保留；`conservative` 下整份输入改用保守空白布局。
-
-## 开发
-
-```sh
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run ty check src tests
-```
-
-VS Code：
-
-```sh
-cd editors/vscode
-npm run compile
-npm test
-```
-
-Vim：
-
-```sh
-vim -Nu NONE -es -S tests/editors/vim_test.vim
-python tests/editors/check_vim74.py
-```
 
 ## 许可证
 
