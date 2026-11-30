@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-export const MIN_CLI_VERSION = "0.1.0";
+export const MIN_CLI_VERSION = "0.2.1";
 export const TOOL_NAME = "skfmt";
 export const CONFIG_SECTION = TOOL_NAME;
 

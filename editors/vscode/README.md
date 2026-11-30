@@ -49,7 +49,7 @@ code --install-extension YEUNGCHIE.skfmt
 
 ## 版本与更新
 
-格式化前会运行 `skfmt --version`，最低要求 `>= 0.1.0`；版本过低或无法解析时拒绝格式化。
+格式化前会运行 `skfmt --version`，最低要求 `>= 0.2.1`；版本过低或无法解析时拒绝格式化。
 
 扩展每天最多检查一次 PyPI：
 
