@@ -540,6 +540,29 @@ def test_inline_comment_spacing_is_normalized() -> None:
     assert format_source("foo(1) ;\n").text == "foo(1)  ;\n"
 
 
+def test_long_standalone_comment_is_not_wrapped() -> None:
+    comment = "; +" + "-" * 60 + "+"
+    source = comment + "\n"
+    assert format_source(source, Options(width=20)).text == source
+
+
+def test_long_comment_inside_block_is_not_wrapped() -> None:
+    comment = "; " + "-" * 80
+    source = "procedure(a()\n" + comment + "\n)\n"
+    expected = "procedure(a()\n    " + comment + "\n)\n"
+    assert format_source(source, Options(width=20)).text == expected
+
+
+def test_long_trailing_comment_is_not_wrapped() -> None:
+    source = "foo(1)  ; " + "-" * 80 + "\n"
+    assert format_source(source, Options(width=20)).text == source
+
+
+def test_long_trailing_comment_does_not_wrap_call() -> None:
+    source = "foo(1 2 3)  ; " + "-" * 80 + "\n"
+    assert format_source(source, Options(width=20)).text == source
+
+
 def test_assignment_comments_align_semicolons() -> None:
     source = "a = 1 ; a\nab = 22 ;  b\nabc = 333 ;\n"
     assert format_source(source).text == ("a   = 1    ; a\nab  = 22   ; b\nabc = 333  ;\n")
