@@ -87,7 +87,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `PATH` | 文件、目录或 `-`（stdin）；目录递归展开为 `*.il` / `*.ils` |
 | `-w, --write` | 仅 `format`：原子写入；失败不写任何字节 |
 | `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整时保持原样 |
-| `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 150 |
+| `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 120 |
 | `--base-indent N` | 指定选区片段或最外层 form 的起始缩进 |
 | `--stdin-path PATH` | stdin 输入对应的真实文件路径 |
 | `--cats CAT [CAT ...]` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
@@ -160,7 +160,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 ```toml
 [format]
-width = 150
+width = 120
 indent = 4
 base_indent = 0
 

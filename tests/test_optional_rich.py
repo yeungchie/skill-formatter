@@ -54,7 +54,7 @@ def test_cli_runs_without_rich() -> None:
     template = run_without_rich(["--en", "config", "template"])
     assert template.returncode == 0
     assert "[format]" in template.stdout
-    assert "width = 150" in template.stdout
+    assert "width = 120" in template.stdout
     assert "\x1b[" not in template.stdout
 
     formatted = run_without_rich(["--en", "format"], "foo( 1 2 )\n")

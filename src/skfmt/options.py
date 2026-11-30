@@ -37,7 +37,7 @@ UnknownPolicy = Literal["opaque", "error", "conservative"]
 
 @dataclass(slots=True)
 class Options:
-    width: int = 150
+    width: int = 120
     indent: int = 4
     base_indent: int | None = None
     categories: frozenset[str] = frozenset(CATEGORIES)

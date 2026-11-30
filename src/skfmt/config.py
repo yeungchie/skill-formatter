@@ -32,7 +32,7 @@ class KeySpec:
 
 def _build_keys() -> dict[str, KeySpec]:
     keys = {
-        "format.width": KeySpec("format", "width", "int", 150, minimum=20),
+        "format.width": KeySpec("format", "width", "int", 120, minimum=20),
         "format.indent": KeySpec("format", "indent", "int", 4, minimum=1),
         "format.base_indent": KeySpec("format", "base_indent", "int", None, minimum=0),
         "safety.unknown": KeySpec(
@@ -232,7 +232,7 @@ _TEMPLATE_EN = """\
 
 [format]
 # Maximum width of every output line, including indentation. Minimum 20.
-width = 150
+width = 120
 
 # Spaces per nesting level.
 indent = 4
@@ -288,7 +288,7 @@ _TEMPLATE_ZH = """\
 
 [format]
 # 每一行输出的宽度上限（包含缩进），最小 20。
-width = 150
+width = 120
 
 # 每一层嵌套的缩进空格数。
 indent = 4
@@ -385,7 +385,7 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
     _expect_keys(safety, {"unknown"}, "safety")
     _expect_keys(rules, {"inScheme", "case", "hanging"}, "rules")
 
-    width = fmt.get("width", 150)
+    width = fmt.get("width", 120)
     indent = fmt.get("indent", 4)
     base_indent = fmt.get("base_indent")
     if not isinstance(width, int) or width < 20:

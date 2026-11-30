@@ -356,7 +356,7 @@ def test_config_template_is_loadable(tmp_path: Path) -> None:
     target = tmp_path / "skfmt.toml"
     target.write_text(result.stdout, encoding="utf-8")
     options = load_config(target)
-    assert options.width == 150
+    assert options.width == 120
     assert options.indent == 4
     assert options.base_indent is None
     assert options.unknown == "opaque"
@@ -374,8 +374,8 @@ def test_config_template_uses_selected_language() -> None:
     assert "缩进" in zh_text
     assert "configuration" in en_text
     assert "indentation" in en_text
-    assert "width = 150" in zh_text
-    assert "width = 150" in en_text
+    assert "width = 120" in zh_text
+    assert "width = 120" in en_text
 
 
 def test_config_help_lists_nested_subcommands() -> None:
@@ -404,7 +404,7 @@ def test_config_rejects_extra_arguments() -> None:
 def test_config_get_uses_defaults(tmp_path: Path) -> None:
     width = run_cli(["--en", "config", "get", "format.width"], cwd=tmp_path)
     assert width.returncode == 0
-    assert width.stdout == "150\n"
+    assert width.stdout == "120\n"
     base = run_cli(["--en", "config", "get", "format.base_indent"], cwd=tmp_path)
     assert base.stdout == "unset\n"
     wrapping = run_cli(["--en", "config", "get", "categories.wrapping"], cwd=tmp_path)
@@ -487,7 +487,7 @@ def test_config_set_unset_restores_default(tmp_path: Path) -> None:
     result = run_cli(["--en", "config", "set", "format.width", "unset"], cwd=tmp_path)
     assert result.returncode == 0
     assert "width =" not in target.read_text(encoding="utf-8")
-    assert load_config(target).width == 150
+    assert load_config(target).width == 120
 
 
 def test_config_set_invalid_value_does_not_write(tmp_path: Path) -> None:

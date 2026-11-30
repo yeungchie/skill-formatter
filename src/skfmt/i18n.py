@@ -40,7 +40,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "One input only."
         ),
         "line_width": (
-            "Maximum output line width, including indentation (default 150, minimum 20). "
+            "Maximum output line width, including indentation (default 120, minimum 20). "
             "Long lists put each element on its own line."
         ),
         "base_indent": "Base indentation for selected fragments or the outermost form.",
@@ -118,7 +118,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "片段不完整时保持原样。只允许一个输入。"
         ),
         "line_width": (
-            "整行输出宽度上限，含缩进（默认 150，最小 20）。超长 list 的每个元素独占一行。"
+            "整行输出宽度上限，含缩进（默认 120，最小 20）。超长 list 的每个元素独占一行。"
         ),
         "base_indent": "选区片段或最外层 form 的起始缩进。",
         "stdin_path": "stdin 对应的文件路径，用于查找 {config}。",
