@@ -410,7 +410,7 @@ def test_assignments_align_without_blank_lines() -> None:
 
 def test_assignment_alignment_groups_break_on_blank_lines_and_other_forms() -> None:
     source = "a = 1\nab = 2\n\nc = 3\nd = 4\nfoo(1)\ne = 5\n"
-    expected = "a  = 1\nab = 2\n\n\nc = 3\nd = 4\n\n\nfoo(1)\n\n\ne = 5\n"
+    expected = "a  = 1\nab = 2\n\n\nc = 3\nd = 4\nfoo(1)\ne = 5\n"
     assert format_source(source).text == expected
 
 
@@ -426,9 +426,31 @@ def test_assignment_alignment_only_applies_at_top_level() -> None:
     assert format_source(source).text == expected
 
 
-def test_top_level_statements_get_two_blank_lines() -> None:
+def test_adjacent_single_line_top_level_statements_stay_adjacent() -> None:
     source = "foo(1)\nbar(2)\nbaz(3)\n"
-    assert format_source(source).text == "foo(1)\n\n\nbar(2)\n\n\nbaz(3)\n"
+    assert format_source(source).text == source
+
+
+def test_single_line_top_level_statements_keep_source_gap() -> None:
+    source = "foo(1)\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\nbar(2)\n"
+
+
+def test_multiline_top_level_statement_forces_two_blank_lines() -> None:
+    source = "procedure(a()\n1\n)\nbar(2)\n"
+    expected = "procedure(a()\n    1\n)\n\n\nbar(2)\n"
+    assert format_source(source).text == expected
+
+
+def test_multiline_string_top_level_statement_forces_two_blank_lines() -> None:
+    source = 'x = "line1\nline2"\nbar(2)\n'
+    assert format_source(source).text == 'x = "line1\nline2"\n\n\nbar(2)\n'
+
+
+def test_wrapped_top_level_statement_forces_two_blank_lines() -> None:
+    source = "foo(1 2 3)\nbar(4)\n"
+    expected = "foo(\n    1 2 3\n)\n\n\nbar(4)\n"
+    assert format_source(source, Options(width=9)).text == expected
 
 
 def test_multiple_statements_on_one_line_are_split() -> None:

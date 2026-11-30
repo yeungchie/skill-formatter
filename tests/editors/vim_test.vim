@@ -33,7 +33,7 @@ execute 'edit ' . fnameescape(s:file)
 
 Skfmt
 let s:lines = getline(1, '$')
-if s:lines != ['procedure(foo(a "t")', '    a = 1', ')']
+if s:lines != ['procedure(foo(a "t")', '    a = 1', ')', '', '', '; END']
   call s:Fail('whole buffer formatting: ' . string(s:lines))
 endif
 

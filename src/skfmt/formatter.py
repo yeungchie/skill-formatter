@@ -82,6 +82,7 @@ class Renderer:
         self.out = LineBuilder(options.base_indent or 0)
         self.reserve = 0
         self.node_info: dict[int, tuple[int, int, int]] = {}
+        self.single_line_cache: dict[tuple[int, int], bool] = {}
 
     # -- public --------------------------------------------------------
     def render_root(self, root: Node) -> list[str]:
@@ -196,7 +197,9 @@ class Renderer:
             blanks = 0
             if not first:
                 if top_level and self.top_level_spacing:
-                    blanks = self._top_level_separator(children, index, previous_non_comment)
+                    blanks = self._top_level_separator(
+                        children, index, previous_non_comment, indent
+                    )
                 elif self.options.enabled("blank-lines") and self._starts_comment_group(
                     children, index
                 ):
@@ -236,7 +239,9 @@ class Renderer:
         if children and self.out.current.strip():
             self.out.newline(indent)
 
-    def _top_level_separator(self, children: list[Node], index: int, previous: Node | None) -> int:
+    def _top_level_separator(
+        self, children: list[Node], index: int, previous: Node | None, indent: int
+    ) -> int:
         child = children[index]
         if not self.options.enabled("blank-lines"):
             return child.blank_before
@@ -250,7 +255,34 @@ class Renderer:
         target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
             return 2 if child.blank_before else 0
+        if (
+            child.blank_before == 0
+            and previous is not None
+            and previous.kind != "comment"
+            and child.kind != "comment"
+            and self._renders_single_line(previous, indent)
+            and self._renders_single_line(child, indent)
+        ):
+            return 0
         return 2
+
+    def _renders_single_line(self, node: Node, indent: int) -> bool:
+        key = (id(node), indent)
+        cached = self.single_line_cache.get(key)
+        if cached is not None:
+            return cached
+        scratch = Renderer(self.options, top_level_spacing=False, top_level=False)
+        scratch.out = LineBuilder(indent)
+        scratch.render(node, indent)
+        lines = scratch.out.finish()
+        rendered = (
+            len(lines) == 1
+            and "\n" not in lines[0]
+            and "\r" not in lines[0]
+            and len(lines[0]) <= self.options.width
+        )
+        self.single_line_cache[key] = rendered
+        return rendered
 
     def _starts_comment_group(self, children: list[Node], index: int) -> bool:
         child = children[index]
