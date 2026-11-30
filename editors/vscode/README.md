@@ -1,12 +1,12 @@
 # SKILL Formatter for VS Code
 
-Thin VS Code client for `skfmt`. It declares the `skill` language and
-registers a document formatter and a range formatter. The language declaration
-is what adds a `SKILL` entry to VS Code's language mode list; it does not
-associate `.il`/`.ils` automatically and does not set a default formatter.
+Thin VS Code client for `skfmt`. It registers a document formatter and a range
+formatter without declaring a language, so it does not add an empty `SKILL`
+language mode.
 
-The formatter is available to every language; configure which languages use it
-yourself, for example:
+The formatter is available to every language. Use Format Document With... to
+pick `SKILL Formatter`, or configure it for a language you already have, for
+example:
 
 ```json
 "[skill]": {
@@ -22,14 +22,8 @@ replaces the selected lines. The extension follows these standard shortcuts
 and does not override them or use `Ctrl+Shift+F`. You can bind
 `skfmt.formatSelection` yourself if you prefer another key.
 
-To make `.il`/`.ils` files open as `skill`, add your own association:
-
-```json
-"files.associations": {
-  "*.il": "skill",
-  "*.ils": "skill"
-}
-```
+Language detection and `.il`/`.ils` associations are left to the language
+extension you use; this extension only provides formatting.
 
 The extension resolves the CLI in this order:
 
@@ -57,6 +51,7 @@ outdated, it offers an upgrade command. If `skfmt` is not installed locally and
 the extension runs it through `uvx skfmt`, a new release refreshes the uvx cache
 once automatically; formatting does not call `uvx skfmt@latest` every time.
 Set `skfmt.checkForUpdates` to `false` to disable these checks.
+Network failures are ignored, so offline users see no update errors.
 
 Upgrade the installed CLI with:
 

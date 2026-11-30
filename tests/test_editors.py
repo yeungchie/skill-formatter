@@ -19,24 +19,21 @@ def test_vim74_static_compatibility() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_vscode_manifest_declares_skill_without_file_associations() -> None:
+def test_vscode_manifest_only_contributes_formatter() -> None:
     manifest = json.loads(
         (ROOT / "editors" / "vscode" / "package.json").read_text(encoding="utf-8")
     )
     contributes = manifest["contributes"]
-    languages = contributes["languages"]
     assert manifest["name"] == "skfmt"
     assert manifest["publisher"] == "YEUNGCHIE"
     assert manifest["activationEvents"] == ["onStartupFinished"]
-    assert len(languages) == 1
-    assert languages[0]["id"] == "skill"
-    assert "extensions" not in languages[0]
+    assert "languages" not in contributes
     assert "configurationDefaults" not in contributes
     assert "skfmt.languages" not in contributes["configuration"]["properties"]
     assert contributes["configuration"]["properties"]["skfmt.executablePath"]["default"] == ""
     assert ".il" not in json.dumps(contributes)
     assert ".ils" not in json.dumps(contributes)
-    assert (ROOT / "editors" / "vscode" / "language-configuration.json").is_file()
+    assert not (ROOT / "editors" / "vscode" / "language-configuration.json").exists()
 
 
 def test_vim_headless_smoke() -> None:

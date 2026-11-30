@@ -194,11 +194,11 @@ skfmt config trace                          # 查看生效文件
 code --install-extension YEUNGCHIE.skfmt
 ```
 
-扩展声明 `skill` 语言并注册文档/选区格式化器；不自动关联 `.il`/`.ils`，也不设置默认 formatter。
+扩展只注册文档/选区格式化器，不声明语言，也不会新增没有语法高亮或补全的空语言模式。
 
 VS Code 自带的 `Shift+Alt+F` 是 Format Document，格式化整个文件；Format Selection 的标准快捷键是 `Ctrl+K Ctrl+F`（macOS `Cmd+K Cmd+F`），只格式化选中行。扩展遵循这两套标准快捷键，不覆盖、不占用 `Ctrl+Shift+F`；如需其他键位，可自行在 `keybindings.json` 中绑定 `skfmt.formatSelection`。
 
-格式化器对所有语言开放，用户自己指定哪些语言使用本插件，例如在 `settings.json` 中：
+在 Format Document With... 中选择 `SKILL Formatter` 即可使用；格式化器对所有语言开放。若你已经安装了提供 `skill` 语言的扩展，也可以在 `settings.json` 中把它设为该语言的默认格式化器：
 
 ```json
 "[skill]": {
@@ -208,14 +208,7 @@ VS Code 自带的 `Shift+Alt+F` 是 Format Document，格式化整个文件；Fo
 
 扩展 ID 由 `publisher.name` 组成，因此配置值写作 `YEUNGCHIE.skfmt`。
 
-其他语言同理，把 `[skill]` 换成目标语言的 id 即可；也可以在 Format Document With... 中选择 `SKILL Formatter`。若希望 `.il`/`.ils` 自动识别为 `skill`，由用户自行配置：
-
-```json
-"files.associations": {
-  "*.il": "skill",
-  "*.ils": "skill"
-}
-```
+其他语言同理，把 `[skill]` 换成目标语言的 id 即可。`.il`/`.ils` 的语言识别与文件关联由你使用的语言扩展负责，本插件只提供格式化。
 
 Format Selection 只格式化选中的完整行，不会扩展到外层 form；选区按自身最小缩进作为起始缩进，选区外文本逐字保留。片段不完整或离开上下文后结构不成立时保持原样，并在输出面板输出提示。`skfmt.enableRangeFormatting` 为 `false` 时不注册选区格式化，命令面板中的 Format Selection 也会提示已禁用。
 
@@ -234,7 +227,7 @@ Format Selection 只格式化选中的完整行，不会扩展到外层 form；�
 
 扩展优先使用 PATH 上的 `skfmt`；找不到时自动尝试 `uvx skfmt`。需要固定路径时再设置 `skfmt.executablePath`。升级 CLI 后重载窗口即可。
 
-扩展每天最多检查一次 PyPI。若当前使用的是本地 `skfmt` 且版本过旧，会提示升级；若本地未安装、由扩展通过 `uvx skfmt` 运行，检测到新版后会自动刷新一次 uvx 缓存，不逐次调用 `uvx skfmt@latest`，避免每次格式化都联网。
+扩展每天最多检查一次 PyPI。若当前使用的是本地 `skfmt` 且版本过旧，会提示升级；若本地未安装、由扩展通过 `uvx skfmt` 运行，检测到新版后会自动刷新一次 uvx 缓存，不逐次调用 `uvx skfmt@latest`，避免每次格式化都联网。无法联网时静默跳过，不弹更新错误。
 
 选区格式化还会校验实际改动范围；若 CLI 试图修改选区外文本，扩展会拒绝本次编辑并在输出面板说明。
 

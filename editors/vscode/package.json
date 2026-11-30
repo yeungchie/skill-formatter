@@ -22,13 +22,6 @@
   "activationEvents": ["onStartupFinished"],
   "main": "./out/src/extension.js",
   "contributes": {
-    "languages": [
-      {
-        "id": "skill",
-        "aliases": ["SKILL", "Skill"],
-        "configuration": "./language-configuration.json"
-      }
-    ],
     "commands": [
       {
         "command": "skfmt.formatDocument",
