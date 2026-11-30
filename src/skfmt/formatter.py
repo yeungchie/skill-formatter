@@ -254,11 +254,17 @@ class Renderer:
             self._is_assignment_statement(previous) != self._is_assignment_statement(child)
         ):
             return 2
-        if child.meta.get("same_line"):
-            return 0
         target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
             return 2 if child.blank_before else 0
+        if child.meta.get("same_line"):
+            if (
+                previous is not None
+                and self._renders_single_line(previous, indent)
+                and self._renders_single_line(child, indent)
+            ):
+                return 0
+            return 2
         if (
             child.blank_before == 0
             and previous is not None

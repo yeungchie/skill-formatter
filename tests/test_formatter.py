@@ -483,10 +483,18 @@ def test_same_line_assignment_and_call_groups_are_separated_in_one_pass() -> Non
     assert format_source(once).text == once
 
 
-def test_statement_after_multiline_form_on_same_line_stays_adjacent() -> None:
+def test_same_line_single_line_call_before_multiline_form_gets_gap() -> None:
+    source = "foo(1) if(a\nthen\nb\nelse\nc\n)\n"
+    expected = "foo(1)\n\n\nif(a\nthen\n    b\nelse\n    c\n)\n"
+    once = format_source(source).text
+    assert once == expected
+    assert format_source(once).text == once
+
+
+def test_statement_after_multiline_form_on_same_line_gets_two_blank_lines() -> None:
     source = "foo(\n12345\n67890\n) bar(3)\n"
     assert format_source(source, Options(width=10)).text == (
-        "foo(\n    12345\n    67890\n)\nbar(3)\n"
+        "foo(\n    12345\n    67890\n)\n\n\nbar(3)\n"
     )
 
 
