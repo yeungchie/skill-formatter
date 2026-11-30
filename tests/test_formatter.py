@@ -410,8 +410,25 @@ def test_assignments_align_without_blank_lines() -> None:
 
 def test_assignment_alignment_groups_break_on_blank_lines_and_other_forms() -> None:
     source = "a = 1\nab = 2\n\nc = 3\nd = 4\nfoo(1)\ne = 5\n"
-    expected = "a  = 1\nab = 2\n\n\nc = 3\nd = 4\nfoo(1)\ne = 5\n"
+    expected = "a  = 1\nab = 2\n\n\nc = 3\nd = 4\n\n\nfoo(1)\n\n\ne = 5\n"
     assert format_source(source).text == expected
+
+
+def test_assignment_and_call_groups_are_separated() -> None:
+    source = "a=1\nbb=22\nfoo(1 2 3)\nbar(1 2 3)\n"
+    expected = "a  = 1\nbb = 22\n\n\nfoo(1 2 3)\nbar(1 2 3)\n"
+    assert format_source(source).text == expected
+
+
+def test_call_and_assignment_groups_are_separated() -> None:
+    source = "foo(1)\nbar(2)\na=1\nbb=2\n"
+    expected = "foo(1)\nbar(2)\n\n\na  = 1\nbb = 2\n"
+    assert format_source(source).text == expected
+
+
+def test_compound_assignment_and_call_are_separated() -> None:
+    source = "a += 1\nfoo(1)\n"
+    assert format_source(source).text == "a += 1\n\n\nfoo(1)\n"
 
 
 def test_assignment_alignment_only_applies_at_top_level() -> None:

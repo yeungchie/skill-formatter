@@ -247,8 +247,9 @@ indent = 4
 # turns wrapping off and keeps the original line breaks.
 eol = true
 # Collapse repeated blank lines. Adjacent single-line top-level statements
-# that were already touching stay together; otherwise separate top-level
-# statements with two blank lines.
+# that were already touching stay together. Assignment statements form a
+# separate class from other top-level statements, with two blank lines
+# between the two classes.
 blank-lines = true
 indent = true
 spacing = true
@@ -304,8 +305,8 @@ indent = 4
 # "wrapping" 需要 indent、spacing 与 comments；关闭其中任一分类会关闭 wrapping，
 # 保留原有换行位置。
 eol = true
-# 连续空行压成一个。原本紧贴的相邻单行顶层语句保持紧邻；其余顶层语句
-# 之间保留两个空行。
+# 连续空行压成一个。原本紧贴的相邻单行顶层语句保持紧邻；赋值语句与
+# 非赋值语句属于不同类别，两类之间保留两个空行。
 blank-lines = true
 indent = true
 spacing = true

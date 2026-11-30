@@ -252,6 +252,10 @@ class Renderer:
             return 2 if child.blank_before else 0
         if child.kind == "comment" and not child.inline:
             return 2
+        if previous is not None and (
+            self._is_assignment_statement(previous) != self._is_assignment_statement(child)
+        ):
+            return 2
         target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
             return 2 if child.blank_before else 0
@@ -293,6 +297,9 @@ class Renderer:
 
     def _is_assignment(self, node: Node) -> bool:
         return node.kind == "assign" and node.value == "="
+
+    def _is_assignment_statement(self, node: Node) -> bool:
+        return node.kind == "assign"
 
     def _assignment_rows(
         self, children: list[Node], start: int
