@@ -476,7 +476,25 @@ def test_adjacent_assignments_stay_adjacent() -> None:
 
 def test_top_level_comment_stays_with_following_statement() -> None:
     source = "foo(1)\n; doc\nbar(2)\n"
-    assert format_source(source).text == "foo(1)\n; doc\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
+
+
+def test_top_level_comment_group_gets_two_blank_lines_before() -> None:
+    source = "foo(1)\n; doc\n; more\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\n; more\nbar(2)\n"
+
+
+def test_block_comment_group_gets_one_blank_line_before() -> None:
+    source = "procedure(f()\nfoo(1 2 3)\n; doc\n; more\nbar(4 5 6)\n)\n"
+    assert format_source(source).text == (
+        "procedure(f()\n    foo(1 2 3)\n\n    ; doc\n    ; more\n    bar(4 5 6)\n)\n"
+    )
+
+
+def test_comment_blank_line_requires_blank_lines_category() -> None:
+    categories = frozenset(CATEGORIES) - {"blank-lines"}
+    source = "foo(1)\n; doc\nbar(2)\n"
+    assert format_source(source, Options(categories=categories)).text == source
 
 
 def test_top_level_comment_keeps_two_blank_lines_when_source_has_gap() -> None:

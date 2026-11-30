@@ -190,6 +190,10 @@ class Renderer:
             if not first:
                 if top_level and self.top_level_spacing:
                     blanks = self._top_level_separator(children, index, previous_non_comment)
+                elif self.options.enabled("blank-lines") and self._starts_comment_group(
+                    children, index
+                ):
+                    blanks = 2 if top_level else 1
                 elif child.blank_before:
                     blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
             if blanks:
@@ -224,12 +228,19 @@ class Renderer:
         prev = children[index - 1] if index else None
         if prev is not None and prev.kind == "comment" and not prev.inline:
             return 1 if child.blank_before else 0
-        if child.kind == "comment":
-            return 2 if child.blank_before else 0
+        if child.kind == "comment" and not child.inline:
+            return 2
         target = child
         if previous is not None and self._is_assignment(previous) and self._is_assignment(target):
             return 2 if child.blank_before else 0
         return 2
+
+    def _starts_comment_group(self, children: list[Node], index: int) -> bool:
+        child = children[index]
+        if child.kind != "comment" or child.inline or index == 0:
+            return False
+        prev = children[index - 1]
+        return not (prev.kind == "comment" and not prev.inline)
 
     def _is_assignment(self, node: Node) -> bool:
         return node.kind == "assign" and node.value == "="
