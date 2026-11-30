@@ -474,27 +474,27 @@ def test_adjacent_assignments_stay_adjacent() -> None:
     assert format_source(source).text == source
 
 
-def test_top_level_comment_group_is_separated_from_following_statement() -> None:
+def test_top_level_comment_group_keeps_attached_statement() -> None:
     source = "foo(1)\n; doc\nbar(2)\n"
-    assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
 
 
 def test_top_level_leading_comment_is_separated_from_first_statement() -> None:
     source = "; head\nfoo(1)\n"
-    assert format_source(source).text == "; head\n\n\nfoo(1)\n"
+    assert format_source(source).text == "; head\nfoo(1)\n"
 
 
 def test_top_level_comment_group_gets_two_blank_lines_before() -> None:
     source = "foo(1)\n; doc\n; more\nbar(2)\n"
-    assert format_source(source).text == "foo(1)\n\n\n; doc\n; more\n\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\n; more\nbar(2)\n"
 
 
 def test_top_level_comment_groups_keep_two_blank_lines_between() -> None:
     source = "foo(1)\n; doc\n\n; more\nbar(2)\n"
-    assert format_source(source).text == ("foo(1)\n\n\n; doc\n\n\n; more\n\n\nbar(2)\n")
+    assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\n; more\nbar(2)\n"
 
 
-def test_top_level_comment_to_statement_gets_two_blank_lines() -> None:
+def test_top_level_comment_to_statement_keeps_two_blank_lines_when_source_has_gap() -> None:
     source = "foo(1)\n; doc\n\nbar(2)\n"
     assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\nbar(2)\n"
 
@@ -531,9 +531,9 @@ def test_comment_blank_line_requires_blank_lines_category() -> None:
 
 def test_top_level_comment_keeps_two_blank_lines_when_source_has_gap() -> None:
     source = "foo(1)\n\n; doc\nbar(2)\n"
-    assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
     source = "foo(1)\n\n\n\n; doc\nbar(2)\n"
-    assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\nbar(2)\n"
 
 
 def test_nested_statements_keep_single_blank_lines() -> None:
@@ -552,7 +552,7 @@ def test_assignment_alignment_yields_to_line_width() -> None:
     assert format_source(source, Options(width=13)).text == source
 
 
-def test_top_level_comment_is_separated_from_following_definition() -> None:
+def test_top_level_comment_stays_with_following_definition() -> None:
     source = "procedure(a()\n1\n)\n\n; doc\nprocedure(b()\n2\n)\n"
-    expected = "procedure(a()\n    1\n)\n\n\n; doc\n\n\nprocedure(b()\n    2\n)\n"
+    expected = "procedure(a()\n    1\n)\n\n\n; doc\nprocedure(b()\n    2\n)\n"
     assert format_source(source).text == expected

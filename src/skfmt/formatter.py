@@ -244,9 +244,7 @@ class Renderer:
             return 0
         prev = children[index - 1] if index else None
         if prev is not None and prev.kind == "comment" and not prev.inline:
-            if child.kind == "comment" and not child.inline:
-                return 2 if child.blank_before else 0
-            return 2
+            return 2 if child.blank_before else 0
         if child.kind == "comment" and not child.inline:
             return 2
         target = child
