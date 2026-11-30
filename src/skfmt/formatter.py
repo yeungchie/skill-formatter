@@ -38,6 +38,13 @@ def _is_number(text: str) -> bool:
 FOREACH_MODIFIERS = frozenset({"map", "mapc", "mapcar", "mapcan", "maplist", "mapcon"})
 
 
+def _normalize_inline_comment(value: str) -> str:
+    if not value.startswith(";"):
+        return value
+    body = value[1:].strip()
+    return ";" if not body else f"; {body}"
+
+
 class LineBuilder:
     def __init__(self, indent: int = 0) -> None:
         self.lines: list[str] = []
@@ -158,7 +165,7 @@ class Renderer:
 
     def _render_comment(self, node: Node, indent: int) -> None:
         if node.inline and self.out.current.strip():
-            self.out.write("  " + node.value)
+            self.out.write("  " + _normalize_inline_comment(node.value))
             self.out.newline(indent)
             return
         if self.out.current.strip():
@@ -180,7 +187,7 @@ class Renderer:
         while index < len(children):
             child = children[index]
             if child.kind == "comment" and child.inline:
-                self.out.write("  " + child.value)
+                self.out.write("  " + _normalize_inline_comment(child.value))
                 first = False
                 index += 1
                 continue
@@ -284,7 +291,11 @@ class Renderer:
         lines: list[str] = []
         for body, (_, _, comment) in zip(bodies, parts, strict=True):
             padding = "" if comment is None else " " * (comment_col - len(body))
-            line = body + padding + ("" if comment is None else comment.value)
+            line = (
+                body
+                + padding
+                + ("" if comment is None else _normalize_inline_comment(comment.value))
+            )
             if indent + len(line) > self.options.width:
                 return False
             lines.append(line)
@@ -300,7 +311,7 @@ class Renderer:
                 self.out.newline(indent)
             self.render(node, indent)
             if comment is not None:
-                self.out.write("  " + comment.value)
+                self.out.write("  " + _normalize_inline_comment(comment.value))
 
     def _is_definition(self, node: Node) -> bool:
         return node.kind == "call" and node.value in {
@@ -512,7 +523,7 @@ class Renderer:
         pad = self._inner_pad() if sig_flat else ""
         self.out.write(node.value + "(" + pad + sig_flat)
         for comment in inline:
-            self.out.write("  " + comment.value)
+            self.out.write("  " + _normalize_inline_comment(comment.value))
         if not body:
             self.out.write(")" if inline else pad + ")")
             return
@@ -538,7 +549,7 @@ class Renderer:
         for slot in slots.children:
             if isinstance(slot, Node) and slot.kind == "comment":
                 if slot.inline:
-                    self.out.write("  " + slot.value)
+                    self.out.write("  " + _normalize_inline_comment(slot.value))
                     continue
             if not first:
                 self.out.newline(indent + self.options.indent)
@@ -730,7 +741,7 @@ class Renderer:
         pad = self._inner_pad() if sig else ""
         self.out.write("lambda(" + pad + (sig or ""))
         for comment in inline:
-            self.out.write("  " + comment.value)
+            self.out.write("  " + _normalize_inline_comment(comment.value))
         if rest:
             self.out.newline(indent + self.options.indent)
             self._render_block(rest, indent + self.options.indent)
@@ -856,7 +867,7 @@ class Renderer:
             flat = flats[index]
             if arg.kind == "comment":
                 if arg.inline and not first:
-                    self.out.write("  " + arg.value)
+                    self.out.write("  " + _normalize_inline_comment(arg.value))
                 else:
                     if not first:
                         self.out.newline(indent)
@@ -1031,7 +1042,7 @@ def _canonical_without_opaque(root: Node) -> str:
 
 
 def _comments(root: Node) -> list[str]:
-    return [c for c in root.comments() if c]
+    return [_normalize_inline_comment(c) for c in root.comments() if c]
 
 
 def _apply_eol(lines: list[str], lexed: LexResult, options: Options) -> str:

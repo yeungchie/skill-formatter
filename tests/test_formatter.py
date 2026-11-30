@@ -491,6 +491,16 @@ def test_block_comment_group_gets_one_blank_line_before() -> None:
     )
 
 
+def test_inline_comment_spacing_is_normalized() -> None:
+    assert format_source("foo(1)     ;    note   \n").text == "foo(1)  ; note\n"
+    assert format_source("foo(1) ;\n").text == "foo(1)  ;\n"
+
+
+def test_assignment_comments_align_semicolons() -> None:
+    source = "a = 1 ; a\nab = 22 ;  b\nabc = 333 ;\n"
+    assert format_source(source).text == ("a   = 1    ; a\nab  = 22   ; b\nabc = 333  ;\n")
+
+
 def test_comment_blank_line_requires_blank_lines_category() -> None:
     categories = frozenset(CATEGORIES) - {"blank-lines"}
     source = "foo(1)\n; doc\nbar(2)\n"
