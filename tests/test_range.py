@@ -113,6 +113,12 @@ def test_range_does_not_add_end_marker() -> None:
     assert result.text == "foo(1 2)\nbar(3 4)\n"
 
 
+def test_range_splits_multiple_statements_on_one_line() -> None:
+    source = "a=1 foo(1)\nbar(2)\n"
+    result = format_range(source, [(1, 1)])
+    assert result.text == "a = 1\nfoo(1)\nbar(2)\n"
+
+
 def test_range_formats_multiple_forms_with_definition_blank_lines() -> None:
     source = "procedure(a()\n  1\n)\nfoo( 1 2 )\n\nprocedure(b()\n  2\n)\n"
     result = format_range(source, [(1, 4)])

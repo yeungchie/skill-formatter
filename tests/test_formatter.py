@@ -431,6 +431,18 @@ def test_top_level_statements_get_two_blank_lines() -> None:
     assert format_source(source).text == "foo(1)\n\n\nbar(2)\n\n\nbaz(3)\n"
 
 
+def test_multiple_statements_on_one_line_are_split() -> None:
+    source = "a=1 foo(1 2 3) bar(4)\n"
+    assert format_source(source).text == "a = 1\nfoo(1 2 3)\nbar(4)\n"
+
+
+def test_statement_after_multiline_form_on_same_line_stays_adjacent() -> None:
+    source = "foo(\n12345\n67890\n) bar(3)\n"
+    assert format_source(source, Options(width=10)).text == (
+        "foo(\n    12345\n    67890\n)\nbar(3)\n"
+    )
+
+
 def test_end_marker_is_appended_by_default() -> None:
     assert format_source("foo(1)\n", end_marker=True).text == "foo(1)\n\n\n; END\n"
 

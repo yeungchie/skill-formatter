@@ -149,32 +149,38 @@ class Parser:
     # -- top level -----------------------------------------------------
     def parse_file(self) -> ParseResult:
         items: list[Node] = []
+        same_line_next = False
         while not self.at_end():
             token = self.peek()
             if token.kind == "comment":
                 items.append(self.comment_node())
+                same_line_next = False
                 continue
             start = self.i
             try:
                 node = self.parse_expr(Context.CODE)
+                if same_line_next:
+                    node.meta["same_line"] = True
+                same_line_next = False
                 nxt = self.peek()
-                prev = self.tokens[self.i - 1]
-                if not self.at_end() and nxt.kind == "comment":
-                    pass
-                elif not self.at_end():
-                    same_line = nxt.line == prev.line
-                    if same_line and (
-                        nxt.kind in {"lparen", "lbracket"}
-                        or nxt.kind in {"atom", "prefix", "string", "unsupported"}
-                    ):
-                        raise Unsupported("adjacent expressions without an operator")
+                if not self.at_end() and nxt.kind != "comment":
+                    prev = self.tokens[self.i - 1]
+                    same_line_next = nxt.line == prev.line
                 items.append(node)
             except ParseIssue as exc:
                 self.i = start
                 end = self.scan_form_end(start)
                 node = self.opaque_node(start, end, str(exc))
+                if same_line_next:
+                    node.meta["same_line"] = True
                 items.append(node)
                 self.i = end
+                same_line_next = False
+                if end < len(self.tokens):
+                    nxt = self.tokens[end]
+                    prev = self.tokens[end - 1] if end else nxt
+                    if nxt.kind not in {"eof", "comment"} and nxt.line == prev.line:
+                        same_line_next = True
         return ParseResult(sequence(items), self.warnings, self.opaque_spans)
 
     def scan_form_end(self, start: int) -> int:
