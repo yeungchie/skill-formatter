@@ -1,8 +1,9 @@
 # SKILL Formatter for VS Code
 
 Thin VS Code client for `skfmt`. It declares the `skill` language and
-registers a document formatter and a range formatter. It does not associate
-`.il`/`.ils` automatically and does not set a default formatter.
+registers a document formatter and a range formatter. The language declaration
+is what adds a `SKILL` entry to VS Code's language mode list; it does not
+associate `.il`/`.ils` automatically and does not set a default formatter.
 
 The formatter is available to every language; configure which languages use it
 yourself, for example:
@@ -51,11 +52,17 @@ Before formatting, the extension runs `skfmt --version` and requires at
 least `0.1.0`. If the version is older or cannot be parsed, the edit is
 refused with an upgrade message.
 
-Upgrade the installed CLI whenever the formatter or this extension changes:
+The extension checks PyPI at most once per day. If a locally installed CLI is
+outdated, it offers an upgrade command. If `skfmt` is not installed locally and
+the extension runs it through `uvx skfmt`, a new release refreshes the uvx cache
+once automatically; formatting does not call `uvx skfmt@latest` every time.
+Set `skfmt.checkForUpdates` to `false` to disable these checks.
+
+Upgrade the installed CLI with:
 
 ```sh
-cd skill-formatter
-uv tool install --force '.[full]'
+uv tool upgrade skfmt
+# or: uvx skfmt@latest --version
 ```
 
 If the CLI changes text outside the selection, the extension refuses the edit
@@ -63,10 +70,3 @@ and reports the command in the output channel.
 
 `skfmt.enableRangeFormatting` controls whether range formatting is
 registered, and changes take effect immediately.
-
-```sh
-npm install
-npm run compile
-npm test
-npm run package
-```

@@ -63,6 +63,11 @@
           "default": 10000,
           "description": "Formatter timeout in milliseconds."
         },
+        "skfmt.checkForUpdates": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check PyPI at most once per day. Notify when a locally installed CLI is outdated; refresh the uvx cache automatically."
+        },
         "skfmt.enableRangeFormatting": {
           "type": "boolean",
           "default": true,

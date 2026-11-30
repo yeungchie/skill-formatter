@@ -229,9 +229,12 @@ Format Selection 只格式化选中的完整行，不会扩展到外层 form；�
 | `skfmt.configPath` | 指定 `skfmt.toml`；留空则自动查找 |
 | `skfmt.extraArgs` | 追加给 `skfmt format` 的参数 |
 | `skfmt.timeoutMs` | 单次格式化超时（毫秒） |
+| `skfmt.checkForUpdates` | 是否每天检查 PyPI 更新；默认开启 |
 | `skfmt.enableRangeFormatting` | 是否启用 Format Selection |
 
 扩展优先使用 PATH 上的 `skfmt`；找不到时自动尝试 `uvx skfmt`。需要固定路径时再设置 `skfmt.executablePath`。升级 CLI 后重载窗口即可。
+
+扩展每天最多检查一次 PyPI。若当前使用的是本地 `skfmt` 且版本过旧，会提示升级；若本地未安装、由扩展通过 `uvx skfmt` 运行，检测到新版后会自动刷新一次 uvx 缓存，不逐次调用 `uvx skfmt@latest`，避免每次格式化都联网。
 
 选区格式化还会校验实际改动范围；若 CLI 试图修改选区外文本，扩展会拒绝本次编辑并在输出面板说明。
 

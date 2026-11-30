@@ -1,3 +1,4 @@
+import * as https from "node:https";
 import * as vscode from "vscode";
 import {
   CONFIG_SECTION,
@@ -15,9 +16,21 @@ import {
   runCommand,
   versionAtLeast,
 } from "./format";
+import {
+  PYPI_JSON_URL,
+  isNewerVersion,
+  latestUvxArgs,
+  parsePypiVersion,
+  shouldCheckForUpdate,
+  updateCommandFor,
+} from "./update";
 
 const output = vscode.window.createOutputChannel("SKILL Formatter");
 const versionChecks = new Map<string, Promise<string | null>>();
+const UPDATE_LAST_CHECK_KEY = "skfmt.updateCheck.last";
+const UPDATE_LATEST_KEY = "skfmt.updateCheck.latest";
+const UPDATE_NOTIFIED_KEY = "skfmt.updateCheck.notified";
+const UPDATE_TIMEOUT_MS = 3000;
 
 function commandKey(command: string, prefixArgs: string[]): string {
   return [command, ...prefixArgs].join("\0");
@@ -56,16 +69,117 @@ function probeCommand(
   return cliVersion(command, [], timeoutMs).then((version) => version !== null);
 }
 
-function configFor(document: vscode.TextDocument): FormatOptions {
-  const config = vscode.workspace.getConfiguration(CONFIG_SECTION, document.uri);
+function configFor(document?: vscode.TextDocument): FormatOptions {
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION, document?.uri);
   const executable = config.get<string>("executablePath", "").trim();
   return {
     executable: executable || undefined,
     configPath: config.get<string>("configPath", "") || undefined,
     extraArgs: config.get<string[]>("extraArgs", []),
-    stdinPath: document.uri.scheme === "file" ? document.uri.fsPath : undefined,
+    stdinPath: document?.uri.scheme === "file" ? document.uri.fsPath : undefined,
     timeoutMs: config.get<number>("timeoutMs", 10000),
   };
+}
+
+function fetchLatestVersion(timeoutMs: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const request = https.get(
+      PYPI_JSON_URL,
+      {
+        headers: { "User-Agent": `${TOOL_NAME}-vscode` },
+        timeout: timeoutMs,
+      },
+      (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          resolve(null);
+          return;
+        }
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          body += chunk;
+        });
+        response.on("end", () => {
+          try {
+            resolve(parsePypiVersion(JSON.parse(body)));
+          } catch {
+            resolve(null);
+          }
+        });
+      },
+    );
+    request.on("timeout", () => {
+      request.destroy();
+      resolve(null);
+    });
+    request.on("error", () => resolve(null));
+  });
+}
+
+async function checkCliUpdate(context: vscode.ExtensionContext): Promise<void> {
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  if (!config.get<boolean>("checkForUpdates", true)) {
+    return;
+  }
+  const options = configFor();
+  const resolved = await resolveCommand(options, (command, args) =>
+    probeCommand(command, args, options.timeoutMs),
+  );
+  if (resolved === null) {
+    return;
+  }
+  const version = await cliVersion(resolved.command, resolved.prefixArgs, options.timeoutMs);
+  if (version === null) {
+    return;
+  }
+  const now = Date.now();
+  let latest = context.globalState.get<string>(UPDATE_LATEST_KEY, "");
+  if (shouldCheckForUpdate(context.globalState.get<number>(UPDATE_LAST_CHECK_KEY, 0), now)) {
+    const fetched = await fetchLatestVersion(UPDATE_TIMEOUT_MS);
+    if (fetched !== null) {
+      latest = fetched;
+      await context.globalState.update(UPDATE_LATEST_KEY, latest);
+    }
+    await context.globalState.update(UPDATE_LAST_CHECK_KEY, now);
+  }
+  if (!latest || !isNewerVersion(latest, version)) {
+    return;
+  }
+  if (resolved.source === "uvx" || resolved.source === "uv") {
+    const args = latestUvxArgs(resolved.source);
+    if (args !== null) {
+      output.appendLine(`update check: refreshing ${resolved.source} to ${latest}`);
+      const refreshed = await cliVersion(
+        resolved.command,
+        args,
+        options.timeoutMs,
+      );
+      if (refreshed !== null) {
+        versionChecks.delete(commandKey(resolved.command, resolved.prefixArgs));
+        output.appendLine(`update check: refreshed to ${refreshed}`);
+      }
+    }
+    return;
+  }
+  if (context.globalState.get<string>(UPDATE_NOTIFIED_KEY, "") === latest) {
+    return;
+  }
+  await context.globalState.update(UPDATE_NOTIFIED_KEY, latest);
+  const command = updateCommandFor(resolved.source);
+  output.appendLine(`update check: installed ${version}, latest ${latest}; ${command}`);
+  const copy = "Copy update command";
+  const disable = "Disable update checks";
+  const choice = await vscode.window.showInformationMessage(
+    `${TOOL_NAME}: CLI ${version} is older than ${latest} on PyPI.`,
+    copy,
+    disable,
+  );
+  if (choice === copy) {
+    await vscode.env.clipboard.writeText(command);
+  } else if (choice === disable) {
+    await config.update("checkForUpdates", false, vscode.ConfigurationTarget.Global);
+  }
 }
 
 function lineRange(range: vscode.Range): string {
@@ -256,6 +370,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     output,
   );
+
+  const updateTimer = setInterval(() => void checkCliUpdate(context), 60 * 60 * 1000);
+  context.subscriptions.push({ dispose: () => clearInterval(updateTimer) });
+  void checkCliUpdate(context);
 }
 
 export function deactivate(): void {}

@@ -14,6 +14,13 @@ import {
   runCommand,
   versionAtLeast,
 } from "../format";
+import {
+  isNewerVersion,
+  latestUvxArgs,
+  parsePypiVersion,
+  shouldCheckForUpdate,
+  updateCommandFor,
+} from "../update";
 
 test("candidateCommands prefers local skfmt, then uvx, then uv", () => {
   assert.deepEqual(candidateCommands(), [
@@ -158,6 +165,40 @@ test("versionAtLeast compares numeric components", () => {
   assert.equal(versionAtLeast("0.1.9", "0.2.0"), false);
   assert.equal(versionAtLeast("0.10.0", "0.2.0"), true);
   assert.equal(versionAtLeast("1.0.0", "0.2.0"), true);
+});
+
+test("isNewerVersion compares PyPI and installed versions", () => {
+  assert.equal(isNewerVersion("0.2.0", "0.1.0"), true);
+  assert.equal(isNewerVersion("0.1.0", "0.2.0"), false);
+  assert.equal(isNewerVersion("0.2.0", "0.2.0"), false);
+  assert.equal(isNewerVersion("invalid", "0.2.0"), false);
+});
+
+test("parsePypiVersion reads the PyPI JSON version", () => {
+  assert.equal(parsePypiVersion({ info: { version: "0.2.0" } }), "0.2.0");
+  assert.equal(parsePypiVersion({ info: { version: 2 } }), null);
+  assert.equal(parsePypiVersion(null), null);
+});
+
+test("shouldCheckForUpdate respects the daily interval", () => {
+  const now = 10 * 24 * 60 * 60 * 1000;
+  assert.equal(shouldCheckForUpdate(undefined, now), true);
+  assert.equal(shouldCheckForUpdate(now - 1000, now), false);
+  assert.equal(shouldCheckForUpdate(now - 24 * 60 * 60 * 1000, now), true);
+});
+
+test("updateCommandFor picks the matching upgrade command", () => {
+  assert.equal(updateCommandFor("local"), "uv tool upgrade skfmt");
+  assert.equal(updateCommandFor("configured"), "uv tool upgrade skfmt");
+  assert.equal(updateCommandFor("uvx"), "uvx skfmt@latest --version");
+  assert.equal(updateCommandFor("uv"), "uvx skfmt@latest --version");
+});
+
+test("latestUvxArgs refreshes only ephemeral uvx/uv commands", () => {
+  assert.deepEqual(latestUvxArgs("uvx"), ["skfmt@latest"]);
+  assert.deepEqual(latestUvxArgs("uv"), ["tool", "run", "skfmt@latest"]);
+  assert.equal(latestUvxArgs("local"), null);
+  assert.equal(latestUvxArgs("configured"), null);
 });
 
 test("runFormatter pipes stdin to stdout", async () => {
