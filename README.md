@@ -140,6 +140,8 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `comments` | 独立注释重排缩进 |
 | `end-marker` | 整文件格式化时，文件末尾没有 `; END` 则补上 |
 
+每个分类开启/关闭后的具体差异与前后示例见 [docs/categories.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/categories.md)。
+
 不含 `wrapping` 的分类组合（例如 `--cats eol blank-lines indent spacing tight-brackets align-assignments comments`）进入保守模式：保留原换行位置，只做缩进、空白、注释、空行与行尾归一。关闭 `indent`、`spacing` 或 `comments` 也会关闭 `wrapping`，并输出警告。
 
 `end-marker` 只作用于整文件格式化：通过文件/目录参数或 `--stdin-path` 输入的文本会检查并补 `; END`；`--lines` 选区与纯 stdin 片段不会补，避免在 `:'<,'>!skfmt` 等过滤场景中把标记插进选区末尾。

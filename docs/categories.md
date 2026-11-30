@@ -1,0 +1,277 @@
+# 格式分类（CATS）
+
+`skfmt` 的格式化行为按分类（CATS）组织，默认全部开启。命令行用 `--cats` 指定要开启的分类，配置文件用 `[categories]` 下的布尔值开关。
+
+- `--cats` 只开启列出的分类；如果列表包含 `wrapping`，会自动补齐 `indent`、`spacing`、`comments`；如果包含 `comments`，会自动补齐 `indent`。
+- 配置文件关闭某个分类时不会自动补依赖：关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，关闭 `spacing` 或 `comments` 会关闭 `wrapping`，并输出警告。
+
+以下示例只切换当前分类，其他分类保持默认开启。
+
+| 分类 | 默认 | 作用 |
+| --- | --- | --- |
+| `eol` | 开启 | 统一 LF、去行尾空白、补结尾换行 |
+| `blank-lines` | 开启 | 空行归一、顶层两空行、注释组前空行 |
+| `indent` | 开启 | 按结构缩进 |
+| `spacing` | 开启 | 行内空白与尾注释空白 |
+| `tight-brackets` | 开启 | 括号内侧紧贴 |
+| `align-assignments` | 开启 | 顶层连续赋值对齐 `=` 与 `;` |
+| `wrapping` | 开启 | 结构重排与按行宽折行 |
+| `comments` | 开启 | 独立注释重排缩进 |
+| `end-marker` | 开启 | 整文件末尾补 `; END` |
+
+## eol
+
+输入 `foo(1)   \r\n`（CRLF 行尾，行末有空格）。
+
+开启：
+
+```text
+foo(1)
+```
+
+输出字节为 `"foo(1)\n"`：改为 LF、去掉行尾空格、保留结尾换行。
+
+关闭：
+
+```text
+foo(1)
+```
+
+输出字节为 `"foo(1)\r\n"`：保留 CRLF；输入没有结尾换行时也不会补。
+
+## blank-lines
+
+输入 `foo(1)` 与 `bar(2)` 之间有 3 个空行。
+
+开启：
+
+```lisp
+foo(1)
+
+
+bar(2)
+```
+
+顶层语句之间固定两个空行；块内连续空行压缩为一个。
+
+关闭：
+
+```lisp
+foo(1)
+
+
+
+bar(2)
+```
+
+保留源中的空行数量。
+
+注释组前的空行也归本分类。输入：
+
+```lisp
+foo(1)
+; doc
+bar(2)
+```
+
+开启（顶层）：
+
+```lisp
+foo(1)
+
+
+; doc
+bar(2)
+```
+
+关闭：
+
+```lisp
+foo(1)
+; doc
+bar(2)
+```
+
+块内开启时，注释组前至少保留一个空行。
+
+## indent
+
+输入：
+
+```lisp
+procedure(foo()
+bar(1)
+)
+```
+
+开启：
+
+```lisp
+procedure(foo()
+    bar(1)
+)
+```
+
+关闭：
+
+```lisp
+procedure(foo()
+bar(1)
+)
+```
+
+关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，并输出警告。
+
+## spacing
+
+输入：
+
+```lisp
+x=1 ;note
+```
+
+开启：
+
+```lisp
+x = 1  ; note
+```
+
+运算符两侧补空格；尾注释 `;` 前固定两个空格，`;` 后有内容时固定一个空格。
+
+关闭：
+
+```lisp
+x=1 ;note
+```
+
+关闭 `spacing` 会同时关闭 `wrapping`，并输出警告。
+
+## tight-brackets
+
+输入：
+
+```lisp
+foo(a b {x y} v[i])
+```
+
+开启：
+
+```lisp
+foo(a b {x y} v[i])
+```
+
+关闭：
+
+```lisp
+foo( a b { x y } v[ i ] )
+```
+
+作用于圆括号、花括号与方括号。
+
+## align-assignments
+
+输入：
+
+```lisp
+a = 1     ; one
+ab = 22   ; two
+```
+
+开启：
+
+```lisp
+a  = 1   ; one
+ab = 22  ; two
+```
+
+顶层连续赋值的 `=` 对齐；有尾注释时 `;` 也按列对齐，`;` 前至少两个空格。
+
+关闭：
+
+```lisp
+a = 1  ; one
+ab = 22  ; two
+```
+
+非顶层赋值不做对齐，只规范运算符与尾注释空格。
+
+## wrapping
+
+输入 `foo(11111111 22222222)`，使用 `--line-width 20`。
+
+开启：
+
+```lisp
+foo(
+    11111111
+    22222222
+)
+```
+
+按行宽折行；多参数超宽时每个参数独占一行。
+
+关闭：
+
+```lisp
+foo(11111111 22222222)
+```
+
+关闭后进入保守模式，保留原换行位置，只做空白、缩进、空行、注释与行尾归一。
+
+## comments
+
+输入：
+
+```lisp
+procedure(f()
+; doc
+1
+)
+```
+
+开启：
+
+```lisp
+procedure(f()
+    ; doc
+    1
+)
+```
+
+独立注释按当前块缩进。
+
+关闭：
+
+```lisp
+procedure(f()
+; doc
+    1
+)
+```
+
+注释保持原缩进；关闭 `comments` 会同时关闭 `wrapping`，并输出警告。
+
+## end-marker
+
+整文件格式化时，文件末尾不是 `; END` 则补上。输入：
+
+```lisp
+foo(1)
+```
+
+开启：
+
+```lisp
+foo(1)
+
+
+; END
+```
+
+关闭：
+
+```lisp
+foo(1)
+```
+
+只作用于文件/目录参数或 `--stdin-path` 的整文件输入；`--lines` 选区与纯 stdin 片段不补。
