@@ -1,12 +1,22 @@
 # SKILL Formatter for VS Code
 
-Thin VS Code client for `skfmt`. It registers a document formatter and a range
-formatter without declaring a language, so it does not add an empty `SKILL`
-language mode.
+`skfmt` 的轻量 VS Code 客户端，提供文档格式化与选区格式化。
 
-The formatter is available to every language. Use Format Document With... to
-pick `SKILL Formatter`, or configure it for a language you already have, for
-example:
+本扩展只注册格式化器，不声明语言，因此不会新增没有语法高亮或补全的 `SKILL` 语言模式。
+
+## 安装
+
+在 VS Code 扩展市场搜索 `SKILL Formatter` 安装，或执行：
+
+```sh
+code --install-extension YEUNGCHIE.skfmt
+```
+
+扩展 ID 为 `YEUNGCHIE.skfmt`。
+
+## 使用
+
+格式化器对所有语言开放。可在 Format Document With... 中选择 `SKILL Formatter`；如果已经安装了提供 `skill` 语言的扩展，也可以把它设为该语言的默认格式化器：
 
 ```json
 "[skill]": {
@@ -14,54 +24,54 @@ example:
 }
 ```
 
-The extension id is `YEUNGCHIE.skfmt` (`publisher.name`).
+其他语言同理，把 `[skill]` 换成目标语言的 ID。`.il` / `.ils` 的语言识别与文件关联由你使用的语言扩展负责，本插件只提供格式化。
 
-`Shift+Alt+F` is VS Code's Format Document command and formats the whole
-file. Format Selection is `Ctrl+K Ctrl+F` (`Cmd+K Cmd+F` on macOS) and only
-replaces the selected lines. The extension follows these standard shortcuts
-and does not override them or use `Ctrl+Shift+F`. You can bind
-`skfmt.formatSelection` yourself if you prefer another key.
+`Shift+Alt+F` 是 VS Code 的 Format Document，格式化整个文件；Format Selection 是 `Ctrl+K Ctrl+F`（macOS 为 `Cmd+K Cmd+F`），只替换选中的行。扩展遵循这些标准快捷键，不覆盖 `Ctrl+Shift+F`；如需其他键位，可自行绑定 `skfmt.formatSelection`。
 
-Language detection and `.il`/`.ils` associations are left to the language
-extension you use; this extension only provides formatting.
+## 命令行解析
 
-The extension resolves the CLI in this order:
+扩展按以下顺序查找 CLI：
 
-1. `skfmt.executablePath`, when set
-2. `skfmt` on `PATH`
+1. `skfmt.executablePath`
+2. PATH 上的 `skfmt`
 3. `uvx skfmt`
 4. `uv tool run skfmt`
 
-If none is available, or `uvx skfmt` cannot run, formatting is refused with an
-error. `uvx` needs access to PyPI, so an offline machine should install `skfmt`
-locally or point `skfmt.executablePath` at a working executable.
+都不可用或 `uvx skfmt` 无法运行时，格式化会被拒绝并提示错误。`uvx` 需要能访问 PyPI；内网或离线环境建议本地安装 `skfmt`，或把 `skfmt.executablePath` 指向可用的可执行文件。
 
-Range formatting is implemented by sending the whole document plus
-`--lines a:b` to `skfmt format`. Only the selected lines are replaced; the
-selection is formatted as a fragment using its own base indentation.
-Incomplete fragments are left unchanged with a diagnostic, and text outside the
-selected lines is preserved byte for byte.
+## 选区格式化
 
-Before formatting, the extension runs `skfmt --version` and requires at
-least `0.1.0`. If the version is older or cannot be parsed, the edit is
-refused with an upgrade message.
+选区格式化会把整份文档和 `--lines a:b` 一起传给 `skfmt format`。只有选中的行会被替换；选区按自身最小缩进作为起始缩进，选区外文本逐字保留。
 
-The extension checks PyPI at most once per day. If a locally installed CLI is
-outdated, it offers an upgrade command. If `skfmt` is not installed locally and
-the extension runs it through `uvx skfmt`, a new release refreshes the uvx cache
-once automatically; formatting does not call `uvx skfmt@latest` every time.
-Set `skfmt.checkForUpdates` to `false` to disable these checks.
-Network failures are ignored, so offline users see no update errors.
+片段不完整或离开上下文后结构不成立时保持原样，并在输出面板输出提示。若 CLI 试图修改选区外文本，扩展会拒绝本次编辑并报告命令。
 
-Upgrade the installed CLI with:
+## 版本与更新
+
+格式化前会运行 `skfmt --version`，最低要求 `>= 0.1.0`；版本过低或无法解析时拒绝格式化。
+
+扩展每天最多检查一次 PyPI：
+
+- 本地安装的 CLI 过旧时，提示升级。
+- 本地未安装、由扩展通过 `uvx skfmt` 运行时，检测到新版会自动刷新一次 uvx 缓存；不会每次格式化都调用 `uvx skfmt@latest`。
+- 无法联网时静默跳过，不弹出更新错误。
+
+可设置 `skfmt.checkForUpdates` 为 `false` 关闭检查。
+
+升级本地 CLI：
 
 ```sh
 uv tool upgrade skfmt
-# or: uvx skfmt@latest --version
+# 或刷新 uvx 缓存
+uvx skfmt@latest --version
 ```
 
-If the CLI changes text outside the selection, the extension refuses the edit
-and reports the command in the output channel.
+## 设置
 
-`skfmt.enableRangeFormatting` controls whether range formatting is
-registered, and changes take effect immediately.
+| 设置 | 说明 |
+| --- | --- |
+| `skfmt.executablePath` | 指定 CLI 路径；留空时自动查找 `skfmt` / `uvx` |
+| `skfmt.configPath` | 指定 `skfmt.toml`；留空时自动查找 |
+| `skfmt.extraArgs` | 追加给 `skfmt format` 的参数 |
+| `skfmt.timeoutMs` | 单次格式化超时（毫秒） |
+| `skfmt.checkForUpdates` | 是否每天检查 PyPI 更新；默认开启 |
+| `skfmt.enableRangeFormatting` | 是否启用选区格式化 |
