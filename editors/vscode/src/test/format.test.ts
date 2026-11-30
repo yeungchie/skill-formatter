@@ -8,6 +8,7 @@ import {
   containsSpan,
   describeCommand,
   invocationArgs,
+  isCommandUnavailableError,
   minimalEdit,
   parseVersion,
   resolveCommand,
@@ -93,10 +94,38 @@ test("resolveCommand falls back to uvx then uv", async () => {
   });
 });
 
+test("resolveCommand skips excluded candidates", async () => {
+  const order: string[] = [];
+  const resolved = await resolveCommand(
+    { extraArgs: [], timeoutMs: 1000 },
+    async (command) => {
+      order.push(command);
+      return true;
+    },
+    new Set(["skfmt"]),
+  );
+  assert.deepEqual(resolved, { command: "uvx", prefixArgs: ["skfmt"], source: "uvx" });
+  assert.deepEqual(order, ["uvx"]);
+});
+
 test("resolveCommand returns null when nothing is available", async () => {
   assert.equal(
     await resolveCommand({ extraArgs: [], timeoutMs: 1000 }, async () => false),
     null,
+  );
+});
+
+test("isCommandUnavailableError distinguishes missing executables from timeouts", () => {
+  const missing = Object.assign(new Error("spawn skfmt ENOENT"), { code: "ENOENT" });
+  assert.equal(isCommandUnavailableError(missing), true);
+  assert.equal(isCommandUnavailableError(new Error("skfmt timed out after 1000 ms")), false);
+  assert.equal(isCommandUnavailableError(new Error("formatting failed")), false);
+});
+
+test("runCommand classifies a missing executable as unavailable", async () => {
+  await assert.rejects(
+    runCommand(`skfmt-missing-${process.pid}-${Date.now()}`, [], "", 1000),
+    (error: unknown) => isCommandUnavailableError(error),
   );
 });
 

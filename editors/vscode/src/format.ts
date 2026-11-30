@@ -94,8 +94,12 @@ export function invocationArgs(resolved: ResolvedCommand, options: FormatOptions
 export async function resolveCommand(
   options: FormatOptions,
   probe: CommandProbe,
+  excluded?: ReadonlySet<string>,
 ): Promise<ResolvedCommand | null> {
   for (const candidate of candidateCommands(options.executable)) {
+    if (excluded?.has(describeCommand(candidate))) {
+      continue;
+    }
     if (candidate.source === "configured") {
       return candidate;
     }
@@ -104,6 +108,17 @@ export async function resolveCommand(
     }
   }
   return null;
+}
+
+export function isCommandUnavailableError(error: unknown): boolean {
+  if (!(error instanceof Error) || /timed out/i.test(error.message)) {
+    return false;
+  }
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "EACCES" || code === "EPERM") {
+    return true;
+  }
+  return /ENOENT|not found|no such file|cannot find/i.test(error.message);
 }
 
 export function describeCommand(resolved: ResolvedCommand): string {

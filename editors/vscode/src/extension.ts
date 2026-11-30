@@ -9,6 +9,7 @@ import {
   containsSpan,
   describeCommand,
   invocationArgs,
+  isCommandUnavailableError,
   minimalEdit,
   parseVersion,
   resolveCommand,
@@ -67,6 +68,11 @@ function probeCommand(
   timeoutMs: number,
 ): Promise<boolean> {
   return cliVersion(command, [], timeoutMs).then((version) => version !== null);
+}
+
+function forgetCliVersion(command: string, prefixArgs: string[]): void {
+  versionChecks.delete(commandKey(command, []));
+  versionChecks.delete(commandKey(command, prefixArgs));
 }
 
 function configFor(document?: vscode.TextDocument): FormatOptions {
@@ -215,81 +221,103 @@ async function formatDocument(
   range?: vscode.Range,
 ): Promise<vscode.TextEdit[]> {
   const options = configFor(document);
-  const resolved = await resolveCommand(options, (command, args) =>
-    probeCommand(command, args, options.timeoutMs),
-  );
-  if (resolved === null) {
-    output.appendLine("skfmt is not installed and neither uvx nor uv is available");
-    vscode.window.showErrorMessage(
-      `${TOOL_NAME}: not found. Install skfmt, or install uv so the extension can run \`uvx skfmt\`.`,
-    );
-    return [];
-  }
-  const command = describeCommand(resolved);
-  const version = await cliVersion(resolved.command, resolved.prefixArgs, options.timeoutMs);
-  if (version === null) {
-    output.appendLine(`cannot determine version: ${command} --version`);
-    const hint =
-      resolved.source === "uvx" || resolved.source === "uv"
-        ? "uvx/uv could not run skfmt; install skfmt locally or ensure PyPI is reachable"
-        : "install or update the executable";
-    vscode.window.showErrorMessage(
-      `${TOOL_NAME}: cannot determine CLI version (${command}); ${hint}`,
-    );
-    return [];
-  }
-  if (!versionAtLeast(version, MIN_CLI_VERSION)) {
-    output.appendLine(`${command} ${version} is older than required ${MIN_CLI_VERSION}`);
-    vscode.window.showErrorMessage(
-      `${TOOL_NAME} ${command} ${version} is too old; requires >= ${MIN_CLI_VERSION}. Run: uv tool install --force <repository>`,
-    );
-    return [];
-  }
-  if (range) {
-    options.lines = lineRange(range);
-  }
   const text = document.getText();
-  try {
-    const result = await runFormatter(resolved, options, text);
-    if (result.stderr) {
-      output.appendLine(result.stderr.trimEnd());
-    }
-    if (result.code !== 0) {
-      vscode.window.showErrorMessage(`${TOOL_NAME}: formatting failed; document left unchanged`);
+  const skipped = new Set<string>();
+  let lastError: unknown = null;
+
+  while (true) {
+    const resolved = await resolveCommand(
+      options,
+      (command, args) => probeCommand(command, args, options.timeoutMs),
+      skipped,
+    );
+    if (resolved === null) {
+      if (lastError !== null) {
+        output.appendLine(String(lastError));
+        vscode.window.showErrorMessage(
+          `${TOOL_NAME}: cannot run skfmt; install skfmt or ensure \`uvx skfmt\` works`,
+        );
+      } else {
+        output.appendLine("skfmt is not installed and neither uvx nor uv is available");
+        vscode.window.showErrorMessage(
+          `${TOOL_NAME}: not found. Install skfmt, or install uv so the extension can run \`uvx skfmt\`.`,
+        );
+      }
       return [];
     }
+    const command = describeCommand(resolved);
+    const version = await cliVersion(resolved.command, resolved.prefixArgs, options.timeoutMs);
+    if (version === null) {
+      output.appendLine(`cannot determine version: ${command} --version`);
+      const hint =
+        resolved.source === "uvx" || resolved.source === "uv"
+          ? "uvx/uv could not run skfmt; install skfmt locally or ensure PyPI is reachable"
+          : "install or update the executable";
+      vscode.window.showErrorMessage(
+        `${TOOL_NAME}: cannot determine CLI version (${command}); ${hint}`,
+      );
+      return [];
+    }
+    if (!versionAtLeast(version, MIN_CLI_VERSION)) {
+      output.appendLine(`${command} ${version} is older than required ${MIN_CLI_VERSION}`);
+      vscode.window.showErrorMessage(
+        `${TOOL_NAME} ${command} ${version} is too old; requires >= ${MIN_CLI_VERSION}. Run: uv tool install --force <repository>`,
+      );
+      return [];
+    }
+    const formatOptions: FormatOptions = { ...options };
     if (range) {
-      const changed = changedSpan(text, result.stdout);
-      const bounds = selectionBounds(document, range);
-      if (changed && !containsSpan(bounds, changed)) {
-        output.appendLine(
-          `command: ${resolved.command} ${invocationArgs(resolved, options).join(" ")}`,
-        );
-        output.appendLine(
-          `${TOOL_NAME} changed text outside lines ${options.lines}; edit refused`,
-        );
-        vscode.window.showErrorMessage(
-          `${TOOL_NAME}: formatter changed text outside the selection; update the executable and retry`,
-        );
+      formatOptions.lines = lineRange(range);
+    }
+    try {
+      const result = await runFormatter(resolved, formatOptions, text);
+      if (result.stderr) {
+        output.appendLine(result.stderr.trimEnd());
+      }
+      if (result.code !== 0) {
+        vscode.window.showErrorMessage(`${TOOL_NAME}: formatting failed; document left unchanged`);
         return [];
       }
-    }
-    const edit = minimalEdit(text, result.stdout);
-    if (!edit) {
+      if (range) {
+        const changed = changedSpan(text, result.stdout);
+        const bounds = selectionBounds(document, range);
+        if (changed && !containsSpan(bounds, changed)) {
+          output.appendLine(
+            `command: ${resolved.command} ${invocationArgs(resolved, formatOptions).join(" ")}`,
+          );
+          output.appendLine(
+            `${TOOL_NAME} changed text outside lines ${formatOptions.lines}; edit refused`,
+          );
+          vscode.window.showErrorMessage(
+            `${TOOL_NAME}: formatter changed text outside the selection; update the executable and retry`,
+          );
+          return [];
+        }
+      }
+      const edit = minimalEdit(text, result.stdout);
+      if (!edit) {
+        return [];
+      }
+      return [
+        vscode.TextEdit.replace(
+          new vscode.Range(document.positionAt(edit.start), document.positionAt(edit.end)),
+          edit.text,
+        ),
+      ];
+    } catch (error) {
+      if (resolved.source !== "configured" && isCommandUnavailableError(error)) {
+        output.appendLine(`${command} is unavailable; trying the next command`);
+        forgetCliVersion(resolved.command, resolved.prefixArgs);
+        skipped.add(command);
+        lastError = error;
+        continue;
+      }
+      output.appendLine(String(error));
+      vscode.window.showErrorMessage(
+        `${TOOL_NAME}: cannot run ${command}; install skfmt or ensure \`uvx skfmt\` works`,
+      );
       return [];
     }
-    return [
-      vscode.TextEdit.replace(
-        new vscode.Range(document.positionAt(edit.start), document.positionAt(edit.end)),
-        edit.text,
-      ),
-    ];
-  } catch (error) {
-    output.appendLine(String(error));
-    vscode.window.showErrorMessage(
-      `${TOOL_NAME}: cannot run ${command}; install skfmt or ensure \`uvx skfmt\` works`,
-    );
-    return [];
   }
 }
 

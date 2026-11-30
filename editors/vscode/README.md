@@ -39,6 +39,8 @@ code --install-extension YEUNGCHIE.skfmt
 
 都不可用或 `uvx skfmt` 无法运行时，格式化会被拒绝并提示错误。`uvx` 需要能访问 PyPI；内网或离线环境建议本地安装 `skfmt`，或把 `skfmt.executablePath` 指向可用的可执行文件。
 
+如果 PATH 上的 `skfmt` 在使用过程中被卸载，扩展会在执行失败后清除旧的探测结果，并自动尝试 `uvx skfmt` / `uv tool run skfmt`，无需重启 VS Code。
+
 ## 选区格式化
 
 选区格式化会把整份文档和 `--lines a:b` 一起传给 `skfmt format`。只有选中的行会被替换；选区按自身最小缩进作为起始缩进，选区外文本逐字保留。
