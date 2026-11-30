@@ -131,7 +131,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | 分类 | 作用 |
 | --- | --- |
 | `eol` | LF、去行尾空白、结尾换行 |
-| `blank-lines` | 连续空行压成一个；独立注释组前至少一空行（顶层两行） |
+| `blank-lines` | 连续空行压成一个；顶层注释组前后两空行，块内注释组前一空行 |
 | `indent` | 4 空格结构缩进 |
 | `spacing` | 行内单空格、尾注释前两空格 |
 | `tight-brackets` | 括号内侧紧贴：`foo(a b)`、`{x y}`、`x[i]`；关闭后写 `foo( a b )`、`{ x y }`、`x[ i ]` |
