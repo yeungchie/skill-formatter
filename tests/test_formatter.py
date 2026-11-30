@@ -472,7 +472,15 @@ def test_wrapped_top_level_statement_forces_two_blank_lines() -> None:
 
 def test_multiple_statements_on_one_line_are_split() -> None:
     source = "a=1 foo(1 2 3) bar(4)\n"
-    assert format_source(source).text == "a = 1\nfoo(1 2 3)\nbar(4)\n"
+    assert format_source(source).text == "a = 1\n\n\nfoo(1 2 3)\nbar(4)\n"
+
+
+def test_same_line_assignment_and_call_groups_are_separated_in_one_pass() -> None:
+    source = "a=1\nbb=22 foo(1 2 3)\nbar(1 2 3)\n"
+    expected = "a  = 1\nbb = 22\n\n\nfoo(1 2 3)\nbar(1 2 3)\n"
+    once = format_source(source).text
+    assert once == expected
+    assert format_source(once).text == once
 
 
 def test_statement_after_multiline_form_on_same_line_stays_adjacent() -> None:
