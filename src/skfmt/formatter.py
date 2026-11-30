@@ -202,7 +202,17 @@ class Renderer:
                 ):
                     blanks = 2 if top_level else 1
                 elif child.blank_before:
-                    blanks = 1 if self.options.enabled("blank-lines") else child.blank_before
+                    if not self.options.enabled("blank-lines"):
+                        blanks = child.blank_before
+                    elif (
+                        top_level
+                        and child.kind == "comment"
+                        and not child.inline
+                        and not self._starts_comment_group(children, index)
+                    ):
+                        blanks = 2
+                    else:
+                        blanks = 1
             if blanks:
                 self.out.lines.extend([""] * blanks)
             if (
@@ -234,6 +244,8 @@ class Renderer:
             return 0
         prev = children[index - 1] if index else None
         if prev is not None and prev.kind == "comment" and not prev.inline:
+            if child.kind == "comment" and not child.inline:
+                return 2 if child.blank_before else 0
             return 1 if child.blank_before else 0
         if child.kind == "comment" and not child.inline:
             return 2

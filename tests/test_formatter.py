@@ -484,10 +484,27 @@ def test_top_level_comment_group_gets_two_blank_lines_before() -> None:
     assert format_source(source).text == "foo(1)\n\n\n; doc\n; more\nbar(2)\n"
 
 
+def test_top_level_comment_groups_keep_two_blank_lines_between() -> None:
+    source = "foo(1)\n; doc\n\n; more\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\n\n\n; more\nbar(2)\n"
+
+
+def test_top_level_comment_to_statement_keeps_source_gap() -> None:
+    source = "foo(1)\n; doc\n\nbar(2)\n"
+    assert format_source(source).text == "foo(1)\n\n\n; doc\n\nbar(2)\n"
+
+
 def test_block_comment_group_gets_one_blank_line_before() -> None:
     source = "procedure(f()\nfoo(1 2 3)\n; doc\n; more\nbar(4 5 6)\n)\n"
     assert format_source(source).text == (
         "procedure(f()\n    foo(1 2 3)\n\n    ; doc\n    ; more\n    bar(4 5 6)\n)\n"
+    )
+
+
+def test_block_comment_groups_keep_one_blank_line_between() -> None:
+    source = "procedure(f()\nfoo(1)\n; doc\n\n; more\nbar(2)\n)\n"
+    assert format_source(source).text == (
+        "procedure(f()\n    foo(1)\n\n    ; doc\n\n    ; more\n    bar(2)\n)\n"
     )
 
 
