@@ -6,8 +6,6 @@ construct is ambiguous or unsupported it raises ``Unsupported`` and the caller
 keeps the whole top-level form byte-for-byte.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass, field
 

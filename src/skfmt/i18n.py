@@ -1,7 +1,5 @@
 """Help-text language detection and translations."""
 
-from __future__ import annotations
-
 import ctypes
 import locale
 import os

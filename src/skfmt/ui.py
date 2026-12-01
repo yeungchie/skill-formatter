@@ -5,8 +5,6 @@ third-party package can be installed.  Rich is therefore imported lazily and
 every caller has a plain-text fallback.
 """
 
-from __future__ import annotations
-
 import argparse
 import os
 from typing import Any

@@ -7,8 +7,6 @@ separated atoms.  Anything the lexer cannot classify is emitted as an
 byte-for-byte unchanged.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 

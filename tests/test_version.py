@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 import re
 import tomllib
@@ -19,6 +17,7 @@ def test_version_declarations_match() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     vscode = json.loads((ROOT / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
     assert pyproject["project"]["name"] == DIST_NAME
+    assert pyproject["project"]["requires-python"] == ">=3.12"
     assert pyproject["project"]["scripts"] == {TOOL_NAME: "skfmt.cli:main"}
     assert pyproject["project"]["dynamic"] == ["version"]
     assert pyproject["tool"]["hatch"]["version"]["path"] == "src/skfmt/__init__.py"

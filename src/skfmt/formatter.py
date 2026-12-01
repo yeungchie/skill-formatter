@@ -1,7 +1,5 @@
 """Layout engine and public formatting entry points."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, replace
 
 from .ast import Node

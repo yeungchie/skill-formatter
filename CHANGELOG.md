@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 移除不再需要的 `from __future__ import annotations`。
+
 ## [0.2.1] - 2026-12-01
 
 ### 变更

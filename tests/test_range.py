@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import pytest
 
 from skfmt import CATEGORIES, Options, format_range

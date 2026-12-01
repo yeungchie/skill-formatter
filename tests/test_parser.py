@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from skfmt.formatter import _canonical_without_opaque, _parse
 
 

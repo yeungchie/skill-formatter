@@ -1,7 +1,5 @@
 """Formatting options and category definitions."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -51,7 +49,7 @@ class Options:
     def enabled(self, name: str) -> bool:
         return name in self.categories
 
-    def normalized(self) -> Options:
+    def normalized(self) -> "Options":
         """Return a copy with dependency rules applied."""
         cats = set(self.categories)
         warnings = list(self.warnings)

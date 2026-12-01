@@ -1,7 +1,5 @@
 """TOML configuration loading, inspection and updates."""
 
-from __future__ import annotations
-
 import json
 import re
 import tomllib

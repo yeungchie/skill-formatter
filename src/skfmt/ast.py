@@ -1,7 +1,5 @@
 """A small concrete syntax tree for SKILL source."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,7 +8,7 @@ from typing import Any
 class Node:
     kind: str
     value: str = ""
-    children: list[Node] = field(default_factory=list)
+    children: list["Node"] = field(default_factory=list)
     start: int = 0
     end: int = 0
     line: int = 0
@@ -56,7 +54,7 @@ class Node:
             out.extend(child.comments())
         return out
 
-    def walk(self) -> list[Node]:
+    def walk(self) -> list["Node"]:
         out = [self]
         for child in self.children:
             out.extend(child.walk())

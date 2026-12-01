@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from skfmt import format_source
 
 FORMS = {

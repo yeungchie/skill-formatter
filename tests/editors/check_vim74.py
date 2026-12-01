@@ -1,7 +1,5 @@
 """Static guard against Vim 8+ APIs in editors/vim."""
 
-from __future__ import annotations
-
 import re
 import sys
 from pathlib import Path
