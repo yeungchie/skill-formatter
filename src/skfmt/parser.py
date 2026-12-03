@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 
 from .ast import Node, sequence
-from .lexer import Token
+from .lexer import PREFIXES, Token
 
 
 class ParseIssue(Exception):
@@ -573,19 +573,34 @@ class Parser:
 
     def _replace_current_token(self, parts: list[tuple[str, int]]) -> None:
         token = self.peek()
-        replacement = [
-            Token(
-                kind="atom",
+        replacement: list[Token] = []
+
+        def make(kind: str, text: str, offset: int) -> Token:
+            first = not replacement
+            return Token(
+                kind=kind,
                 text=text,
                 start=token.start + offset,
                 end=token.start + offset + len(text),
                 line=token.line,
                 col=token.col + offset,
-                gap=token.gap if index == 0 else "",
-                blank_before=token.blank_before if index == 0 else 0,
+                gap=token.gap if first else "",
+                blank_before=token.blank_before if first else 0,
             )
-            for index, (text, offset) in enumerate(parts)
-        ]
+
+        for text, offset in parts:
+            while text:
+                prefix = next(
+                    (candidate for candidate in PREFIXES if text.startswith(candidate)),
+                    None,
+                )
+                if prefix is None:
+                    break
+                replacement.append(make("prefix", prefix, offset))
+                text = text[len(prefix) :]
+                offset += len(prefix)
+            if text:
+                replacement.append(make("atom", text, offset))
         self.tokens[self.i : self.i + 1] = replacement
 
     def _atom_chain(self, token: Token) -> Node | None:

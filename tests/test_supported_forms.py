@@ -6,6 +6,11 @@ FORMS = {
     "group": ("(a + b)", "(a + b)\n"),
     "putprop": ("a~>b", "a~>b\n"),
     "tight-access": ("car(g_edge)->x()", "car(g_edge)->x()\n"),
+    "reader-eval-assignment": ("x=#.command", "x = #.command\n"),
+    "reader-eval-call": ("x=#.(foo a)", "x = #.foo(a)\n"),
+    "quote-assignment": ("x='foo", "x = 'foo\n"),
+    "unquote-assignment": ("x=,foo", "x = ,foo\n"),
+    "splice-assignment": ("x=,@foo", "x = ,@foo\n"),
     "cond": (
         "(cond ((foo a) (bar b)) (t nil))",
         "cond(\n    (foo(a) bar(b))\n    (t nil)\n)\n",
