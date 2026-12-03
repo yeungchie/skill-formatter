@@ -8,7 +8,7 @@ let s:save_cpo = &cpo
 set cpo&vim
 
 let s:tool = 'skfmt'
-let s:min_version = '0.2.1'
+let s:min_version = '0.2.2'
 let s:version_ok = -1
 let s:version_exe = ''
 

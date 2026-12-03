@@ -2,7 +2,7 @@
   "name": "skfmt",
   "displayName": "SKILL Formatter",
   "description": "Format Cadence SKILL source with skfmt.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "YEUNGCHIE",
   "author": "YEUNGCHIE",
   "license": "MIT",
