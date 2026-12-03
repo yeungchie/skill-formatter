@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-export const MIN_CLI_VERSION = "0.2.1";
+export const MIN_CLI_VERSION = "0.2.2";
 export const TOOL_NAME = "skfmt";
 export const CONFIG_SECTION = TOOL_NAME;
 
@@ -123,6 +123,25 @@ export function isCommandUnavailableError(error: unknown): boolean {
 
 export function describeCommand(resolved: ResolvedCommand): string {
   return [resolved.command, ...resolved.prefixArgs].join(" ");
+}
+
+export function lastErrorLine(stderr: string): string | null {
+  const lines = stderr
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  return lines.length > 0 ? lines[lines.length - 1] : null;
+}
+
+export function formatFailureMessage(code: number, stderr: string): string {
+  const detail = lastErrorLine(stderr);
+  if (detail === null) {
+    return `${TOOL_NAME}: formatting failed (exit ${code}); document left unchanged`;
+  }
+  const cleaned = detail.replace(/^(?:skfmt|stdin):\s*/i, "");
+  const limit = 240;
+  const text = cleaned.length > limit ? `${cleaned.slice(0, limit - 1)}…` : cleaned;
+  return `${TOOL_NAME}: formatting failed: ${text}; document left unchanged`;
 }
 
 export function runCommand(

@@ -8,6 +8,7 @@ import {
   changedSpan,
   containsSpan,
   describeCommand,
+  formatFailureMessage,
   invocationArgs,
   isCommandUnavailableError,
   minimalEdit,
@@ -32,6 +33,15 @@ const UPDATE_LAST_CHECK_KEY = "skfmt.updateCheck.last";
 const UPDATE_LATEST_KEY = "skfmt.updateCheck.latest";
 const UPDATE_NOTIFIED_KEY = "skfmt.updateCheck.notified";
 const UPDATE_TIMEOUT_MS = 3000;
+
+function showErrorWithOutput(message: string): void {
+  const showOutput = "Show Output";
+  void vscode.window.showErrorMessage(message, showOutput).then((choice) => {
+    if (choice === showOutput) {
+      output.show(true);
+    }
+  });
+}
 
 function commandKey(command: string, prefixArgs: string[]): string {
   return [command, ...prefixArgs].join("\0");
@@ -275,7 +285,11 @@ async function formatDocument(
         output.appendLine(result.stderr.trimEnd());
       }
       if (result.code !== 0) {
-        vscode.window.showErrorMessage(`${TOOL_NAME}: formatting failed; document left unchanged`);
+        output.appendLine(
+          `command: ${resolved.command} ${invocationArgs(resolved, formatOptions).join(" ")}`,
+        );
+        output.appendLine(`exit: ${result.code}`);
+        showErrorWithOutput(formatFailureMessage(result.code, result.stderr));
         return [];
       }
       if (range) {
@@ -313,9 +327,7 @@ async function formatDocument(
         continue;
       }
       output.appendLine(String(error));
-      vscode.window.showErrorMessage(
-        `${TOOL_NAME}: cannot run ${command}; install skfmt or ensure \`uvx skfmt\` works`,
-      );
+      showErrorWithOutput(`${TOOL_NAME}: cannot run ${command}: ${String(error)}`);
       return [];
     }
   }

@@ -7,6 +7,7 @@ import {
   changedSpan,
   containsSpan,
   describeCommand,
+  formatFailureMessage,
   invocationArgs,
   isCommandUnavailableError,
   minimalEdit,
@@ -134,6 +135,26 @@ test("describeCommand joins the prefix args", () => {
     describeCommand({ command: "uvx", prefixArgs: ["skfmt"], source: "uvx" }),
     "uvx skfmt",
   );
+});
+
+test("formatFailureMessage includes the last error line", () => {
+  assert.equal(
+    formatFailureMessage(2, "warning\nstdin: internal verification failed: structure changed\n"),
+    "skfmt: formatting failed: internal verification failed: structure changed; document left unchanged",
+  );
+});
+
+test("formatFailureMessage falls back to the exit code", () => {
+  assert.equal(
+    formatFailureMessage(2, ""),
+    "skfmt: formatting failed (exit 2); document left unchanged",
+  );
+});
+
+test("formatFailureMessage truncates long details", () => {
+  const message = formatFailureMessage(2, `stdin: ${"x".repeat(300)}`);
+  assert.ok(message.length < 300);
+  assert.ok(message.endsWith("…; document left unchanged"));
 });
 
 test("buildArgs includes config, stdin path and range", () => {
