@@ -155,7 +155,7 @@ class Renderer:
         return flat
 
     def _unary_needs_parens(self, op: str, node: Node) -> bool:
-        if op in {"!", "~"}:
+        if op in {"!", "~", "+", "-"}:
             if node.kind == "call":
                 return False
             if node.kind == "binary" and node.value in {"->", "~>"}:

@@ -27,9 +27,16 @@ def test_infix_and_grouped_expressions() -> None:
     assert canon("a + b * c") == "(+ a (* b c))"
     assert canon("(a + b)") == "(group (+ a b))"
     assert canon("!(a && b)") == "(! (group (&& a b)))"
+    assert canon("a&&b") == "(&& a b)"
+    assert canon("a+b*c") == "(+ a (* b c))"
+    assert canon("!(a&&b)") == "(! (group (&& a b)))"
     assert canon("a~>b") == "(~> a b)"
     assert canon("a -> b") == "(-> a b)"
     assert canon("g_err->context()") == "(-> g_err (context))"
+
+
+def test_attached_operators_are_not_split_in_quoted_data() -> None:
+    assert canon("'a&&b") == "(' a&&b)"
 
 
 def test_operator_headed_forms_are_opaque() -> None:

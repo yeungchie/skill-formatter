@@ -33,6 +33,13 @@ class Context:
     UNKNOWN = "unknown"
 
 
+BITFIELD_ATOM = re.compile(r"^[^<>]+<\d+>$")
+
+
+def _bitfield_atom(text: str) -> re.Match[str] | None:
+    return BITFIELD_ATOM.match(text)
+
+
 BINARY: dict[str, tuple[int, str]] = {
     "~>": (90, "left"),
     "->": (90, "left"),
@@ -40,6 +47,7 @@ BINARY: dict[str, tuple[int, str]] = {
     "**": (80, "right"),
     "*": (70, "left"),
     "/": (70, "left"),
+    "%": (70, "left"),
     "+": (60, "left"),
     "-": (60, "left"),
     "<<": (55, "left"),
@@ -73,6 +81,31 @@ ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "**=", "|=", "&=", ":="}
 ASSIGN_ATOM = re.compile(r"(?<![=!<>~])(\*\*=|:=|\+=|-=|\*=|/=|\|=|&=|=)(?![=>])")
 ASSIGN_PREFIX = ("**=", ":=", "+=", "-=", "*=", "/=", "|=", "&=", "=")
 UNARY = {"!", "~", "-", "++", "--"}
+ATTACHED_INFIX = (
+    "**",
+    "<<",
+    ">>",
+    "<=",
+    ">=",
+    "==",
+    "!=",
+    "&&",
+    "||",
+    "~&",
+    "~^",
+    "~|",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "<",
+    ">",
+    "&",
+    "^",
+    "|",
+)
+INFIX_OPERAND_START = set("&|*/^<>=")
 
 SPECIAL_FORMS = {
     "procedure",
@@ -315,27 +348,13 @@ class Parser:
                     line=left.line,
                 )
                 continue
-            leading_op = None
-            if token.text not in ASSIGN_OPS:
-                for op in ("/", "*", "+", "-", "%", "&&", "||", "==", "!="):
-                    if token.text.startswith(op) and len(token.text) > len(op) and token.gap == "":
-                        info = BINARY.get(op)
-                        if info is None or info[0] < min_prec:
-                            break
-                        self.take()
-                        rhs = self._atom_with_suffix(token.text[len(op) :], token)
-                        left = Node(
-                            "binary",
-                            value=op,
-                            children=[left, rhs],
-                            start=left.start,
-                            end=rhs.end,
-                            line=left.line,
-                        )
-                        leading_op = op
-                        break
-            if leading_op is not None:
-                continue
+            leading = self._leading_infix(token)
+            if leading is not None:
+                op, rest = leading
+                info = BINARY.get(op)
+                if info is not None and info[0] >= min_prec:
+                    self._replace_current_token([(op, 0), (rest, len(op))])
+                    continue
             if token.text in {"++", "--"} and token is not self.tokens[self.i - 1]:
                 self.take()
                 left = Node(
@@ -380,6 +399,14 @@ class Parser:
                 parts = self._assignment_parts(token)
                 if parts is not None:
                     self._replace_current_token(parts)
+                    return self.parse_expr(context, 0, allow_convert)
+                trailing = self._trailing_infix_parts(token)
+                if trailing is not None:
+                    self._replace_current_token(trailing)
+                    return self.parse_expr(context, 0, allow_convert)
+                infix = self._infix_parts(token)
+                if infix is not None:
+                    self._replace_current_token(infix)
                     return self.parse_expr(context, 0, allow_convert)
                 split = self._attached_unary(token)
                 if split is not None:
@@ -545,7 +572,7 @@ class Parser:
         text = token.text
         if text in BINARY or text in UNARY or text.startswith(("->", "~>")):
             return None
-        for op in ("++", "--", "!", "~"):
+        for op in ("++", "--", "!", "~", "+", "-"):
             if not text.startswith(op) or len(text) == len(op):
                 continue
             rest = text[len(op) :]
@@ -570,6 +597,96 @@ class Parser:
         if right:
             parts.append((right, match.end()))
         return parts
+
+    def _infix_parts(self, token: Token) -> list[tuple[str, int]] | None:
+        text = token.text
+        if len(text) < 3 or "++" in text or "--" in text:
+            return None
+        parts: list[tuple[str, int]] = []
+        start = 0
+        index = 0
+        while index < len(text):
+            if text.startswith(("->", "~>"), index):
+                index += 2
+                continue
+            if text[index] == "<":
+                close = text.find(">", index + 1)
+                if close > index + 1 and text[index + 1 : close].isdigit():
+                    index = close + 1
+                    continue
+            op = next(
+                (candidate for candidate in ATTACHED_INFIX if text.startswith(candidate, index)),
+                None,
+            )
+            if op is None:
+                index += 1
+                continue
+            if op in {"+", "-"} and (
+                (index > 0 and text[index - 1] == ":")
+                or (index > 1 and text[index - 1] in "eEpP" and text[index - 2].isdigit())
+            ):
+                index += 1
+                continue
+            if op in {"&", "|"} and (
+                (index > 0 and text[index - 1] in "&|")
+                or (index + 1 < len(text) and text[index + 1] in "&|")
+            ):
+                index += 1
+                continue
+            if index == start or index + len(op) >= len(text):
+                index += 1
+                continue
+            parts.append((text[start:index], start))
+            parts.append((op, index))
+            index += len(op)
+            start = index
+        if not parts or start == len(text):
+            return None
+        parts.append((text[start:], start))
+        for position, (operand, _) in enumerate(parts):
+            if position % 2:
+                continue
+            bitfield = operand.endswith(">") and _bitfield_atom(operand) is not None
+            if operand[-1] in "&|*/^<>+-=" and not bitfield:
+                return None
+            if position > 0:
+                if operand[0] in INFIX_OPERAND_START:
+                    return None
+                if len(operand) > 1 and operand[0] == "~" and operand[1] in "&^|":
+                    return None
+        return parts
+
+    def _leading_infix(self, token: Token) -> tuple[str, str] | None:
+        text = token.text
+        if len(text) < 2 or text.startswith(("++", "--")) or text in BINARY:
+            return None
+        for op in ATTACHED_INFIX:
+            if not text.startswith(op) or len(text) == len(op):
+                continue
+            rest = text[len(op) :]
+            if rest[0] in INFIX_OPERAND_START:
+                return None
+            if len(rest) > 1 and rest[0] == "~" and rest[1] in "&^|":
+                return None
+            return op, rest
+        return None
+
+    def _trailing_infix_parts(self, token: Token) -> list[tuple[str, int]] | None:
+        text = token.text
+        if (
+            len(text) < 2
+            or "++" in text
+            or "--" in text
+            or text.endswith(("->", "~>"))
+            or _bitfield_atom(text) is not None
+        ):
+            return None
+        for op in ATTACHED_INFIX:
+            if not text.endswith(op) or len(text) == len(op):
+                continue
+            left = text[: -len(op)]
+            return [(left, 0), (op, len(left))]
+        return None
 
     def _replace_current_token(self, parts: list[tuple[str, int]]) -> None:
         token = self.peek()
@@ -757,7 +874,13 @@ class Parser:
                     return False
                 depth -= 1
             elif depth == 0 and token.kind == "atom":
-                if token.text in BINARY or token.text[:2] in {"->", "~>"}:
+                if (
+                    token.text in BINARY
+                    or token.text[:2] in {"->", "~>"}
+                    or self._infix_parts(token) is not None
+                    or self._trailing_infix_parts(token) is not None
+                    or self._leading_infix(token) is not None
+                ):
                     return True
             index += 1
         return False
