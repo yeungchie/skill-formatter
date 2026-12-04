@@ -453,7 +453,25 @@ class Renderer:
         if node.kind == "assign":
             self.render(left, indent)
             self.out.write(" " + node.value + " ")
-            self.render(right, indent)
+            flat = self.flat(right)
+            rhs = right
+            if right.kind == "group" and len(right.children) == 1:
+                inner = right.children[0]
+                if inner.kind == "binary" and inner.value not in {"->", "~>"}:
+                    rhs = inner
+            if (
+                rhs.kind == "binary"
+                and rhs.value not in {"->", "~>"}
+                and (flat is None or not self._fits(flat))
+            ):
+                self.out.write("(")
+                child_indent = indent + self.options.indent
+                self.out.newline(child_indent)
+                self._render_binary_block(rhs, child_indent)
+                self.out.newline(indent)
+                self.out.write(")")
+            else:
+                self.render(right, indent)
         else:
             head, segments = self._split_binary_chain(node)
             self.render(head, indent)
@@ -477,6 +495,14 @@ class Renderer:
             current = current.children[0]
         segments.reverse()
         return current, segments
+
+    def _render_binary_block(self, node: Node, indent: int) -> None:
+        head, segments = self._split_binary_chain(node)
+        self.render(head, indent)
+        for op, operand in segments:
+            self.out.newline(indent)
+            self.out.write(op + " ")
+            self.render(operand, indent)
 
     def _split_arrow_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
         segments: list[tuple[str, Node]] = []
@@ -748,11 +774,14 @@ class Renderer:
             self.out.write("if(")
             if args:
                 cond = self._flat_if_fits(args[0])
-                if cond is None or "if" not in self.options.hanging:
+                if cond is not None and "if" in self.options.hanging:
+                    self.out.write(self._inner_pad() + cond)
+                elif "if" in self.options.hanging and self._can_hang_binary(args[0]):
+                    self.out.write(self._inner_pad())
+                    self.render(args[0], indent)
+                else:
                     self.out.newline(indent + self.options.indent)
                     self.render(args[0], indent + self.options.indent)
-                else:
-                    self.out.write(self._inner_pad() + cond)
             rest = args[1:]
             if rest:
                 self.out.newline(indent + self.options.indent)
@@ -762,12 +791,15 @@ class Renderer:
             return
         self.out.write("if(")
         cond = self._flat_if_fits(args[0])
-        if cond is None or "if" not in self.options.hanging:
+        if cond is not None and "if" in self.options.hanging:
+            self.out.write(self._inner_pad() + cond)
+        elif "if" in self.options.hanging and self._can_hang_binary(args[0]):
+            self.out.write(self._inner_pad())
+            self.render(args[0], indent)
+        else:
             self.out.newline(indent + self.options.indent)
             self.render(args[0], indent + self.options.indent)
             self.out.newline(indent)
-        else:
-            self.out.write(self._inner_pad() + cond)
         index = 1
         while index < len(args):
             arg = args[index]
@@ -841,19 +873,30 @@ class Renderer:
                 self.out.write(")")
                 return
         first = self._flat_if_fits(args[0])
-        if first is None or node.value not in self.options.hanging:
+        if first is not None and node.value in self.options.hanging:
+            self.out.write(self._inner_pad() + first)
+        elif node.value in self.options.hanging and self._can_hang_binary(args[0]):
+            self.out.write(self._inner_pad())
+            self.render(args[0], indent)
+        else:
             self.out.newline(indent + self.options.indent)
             self._render_block(args, indent + self.options.indent)
             self.out.newline(indent)
             self.out.write(")")
             return
-        self.out.write(self._inner_pad() + first)
         rest = args[1:]
         if rest:
             self.out.newline(indent + self.options.indent)
             self._render_block(rest, indent + self.options.indent)
         self.out.newline(indent)
         self.out.write(")")
+
+    def _can_hang_binary(self, node: Node) -> bool:
+        if node.kind != "binary" or node.value in {"->", "~>"}:
+            return False
+        head, _ = self._split_binary_chain(node)
+        flat = self.flat(head)
+        return flat is not None and self._fits(self._inner_pad() + flat)
 
     def _render_foreach_head(self, args: list[Node], indent: int) -> bool:
         index = 0
@@ -1102,12 +1145,12 @@ def _parse(text: str) -> tuple[LexResult, Node, list[str], list[tuple[int, int]]
     return lexed, parsed.root, parsed.warnings, parsed.opaque_spans
 
 
-def _canonical_without_opaque(root: Node) -> str:
+def _canonical_without_opaque(root: Node, keep_groups: bool = True) -> str:
     parts: list[str] = []
     for child in root.children:
         if child.kind == "comment" or child.kind == "opaque":
             continue
-        parts.append(child.canonical())
+        parts.append(child.canonical(keep_groups))
     return "\n".join(parts)
 
 
@@ -1268,7 +1311,7 @@ def format_source(
             _, out_root, _, _ = _parse(output)
         except (LexError, ParseIssue) as exc:
             raise FormatError(f"internal verification failed: {exc}") from exc
-        if _canonical_without_opaque(root) != _canonical_without_opaque(out_root):
+        if _canonical_without_opaque(root, False) != _canonical_without_opaque(out_root, False):
             raise FormatError("internal verification failed: structure changed")
         return result(output)
 
@@ -1278,7 +1321,7 @@ def format_source(
             _, out_root, _, _ = _parse(output)
         except (LexError, ParseIssue) as exc:
             raise FormatError(f"internal verification failed: {exc}") from exc
-        if _canonical_without_opaque(root) != _canonical_without_opaque(out_root):
+        if _canonical_without_opaque(root, False) != _canonical_without_opaque(out_root, False):
             raise FormatError("internal verification failed: structure changed")
         return result(output)
 
@@ -1290,7 +1333,7 @@ def format_source(
         _, out_root, _, _ = _parse(output)
     except (LexError, ParseIssue) as exc:
         raise FormatError(f"internal verification failed: {exc}") from exc
-    if _canonical_without_opaque(root) != _canonical_without_opaque(out_root):
+    if _canonical_without_opaque(root, False) != _canonical_without_opaque(out_root, False):
         raise FormatError("internal verification failed: structure changed")
     if _comments(root) != _comments(out_root):
         raise FormatError("internal verification failed: comments changed")
@@ -1369,7 +1412,7 @@ def _verification_problem(root: Node, output: str) -> str | None:
         _, check_root, _, _ = _parse(output)
     except (LexError, ParseIssue) as exc:
         return f"internal verification failed: {exc}"
-    if _canonical_without_opaque(root) != _canonical_without_opaque(check_root):
+    if _canonical_without_opaque(root, False) != _canonical_without_opaque(check_root, False):
         return "internal verification failed: structure changed"
     if _comments(root) != _comments(check_root):
         return "internal verification failed: comments changed"

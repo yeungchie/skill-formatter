@@ -17,7 +17,7 @@ class Node:
     style: str = ""
     meta: dict[str, Any] = field(default_factory=dict)
 
-    def canonical(self) -> str:
+    def canonical(self, keep_groups: bool = True) -> str:
         """Layout-insensitive structure used to verify formatting safety."""
         if self.kind in {"atom", "string"}:
             return self.value
@@ -26,24 +26,33 @@ class Node:
         if self.kind == "opaque":
             return f"<opaque:{self.value}>"
         if self.kind == "seq":
-            return "(" + " ".join(c.canonical() for c in self.children if c.kind != "comment") + ")"
+            items = " ".join(c.canonical(keep_groups) for c in self.children if c.kind != "comment")
+            return f"({items})"
         if self.kind == "call":
             head = self.value
-            args = " ".join(c.canonical() for c in self.children if c.kind != "comment")
+            args = " ".join(c.canonical(keep_groups) for c in self.children if c.kind != "comment")
             return f"({head} {args})" if args else f"({head})"
         if self.kind == "plist":
-            items = " ".join(c.canonical() for c in self.children if c.kind != "comment")
+            items = " ".join(c.canonical(keep_groups) for c in self.children if c.kind != "comment")
             return f"({items})" if items else "()"
         if self.kind == "group":
-            return f"(group {self.children[0].canonical()})"
+            if not keep_groups:
+                return self.children[0].canonical(keep_groups)
+            return f"(group {self.children[0].canonical(keep_groups)})"
         if self.kind == "index":
-            return f"(index {self.children[0].canonical()} {self.children[1].canonical()})"
+            return (
+                f"(index {self.children[0].canonical(keep_groups)} "
+                f"{self.children[1].canonical(keep_groups)})"
+            )
         if self.kind == "prefix":
-            return f"({self.value} {self.children[0].canonical()})"
+            return f"({self.value} {self.children[0].canonical(keep_groups)})"
         if self.kind in {"binary", "assign"}:
-            return f"({self.value} {self.children[0].canonical()} {self.children[1].canonical()})"
+            return (
+                f"({self.value} {self.children[0].canonical(keep_groups)} "
+                f"{self.children[1].canonical(keep_groups)})"
+            )
         if self.kind in {"unary", "postfix"}:
-            return f"({self.value} {self.children[0].canonical()})"
+            return f"({self.value} {self.children[0].canonical(keep_groups)})"
         return f"<{self.kind}:{self.value}>"
 
     def comments(self) -> list[str]:

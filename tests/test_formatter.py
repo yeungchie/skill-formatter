@@ -100,22 +100,38 @@ def test_hanging_controls_head_line() -> None:
 def test_wide_binary_chain_breaks_each_operator() -> None:
     source = "when(" + " && ".join(["123"] * 8) + "\n    t\n)\n"
     expected = (
-        "when(\n"
-        "    123\n"
-        "        && 123\n"
-        "        && 123\n"
-        "        && 123\n"
-        "        && 123\n"
-        "        && 123\n"
-        "        && 123\n"
-        "        && 123\n"
+        "when(123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
         "    t\n"
         ")\n"
     )
     assert format_source(source, Options(width=40)).text == expected
 
     mixed = "x = aaa + bbb * ccc + ddd"
-    assert format_source(mixed, Options(width=20)).text == ("x = aaa\n    + bbb * ccc\n    + ddd\n")
+    assert format_source(mixed, Options(width=20)).text == (
+        "x = (\n    aaa\n    + bbb * ccc\n    + ddd\n)\n"
+    )
+
+    condition = "if(" + " && ".join(["123"] * 8) + "\nthen\n    t\n)\n"
+    assert format_source(condition, Options(width=40)).text == (
+        "if(123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "    && 123\n"
+        "then\n"
+        "    t\n"
+        ")\n"
+    )
 
 
 def test_invalid_property_access_is_left_opaque() -> None:
