@@ -406,7 +406,7 @@ def _active_config_path(raw: Path | None, cwd: Path, create: bool) -> Path | Non
 def _print_config_template(lang: str) -> None:
     template = render_template(lang).rstrip("\n")
     if Console is None or Syntax is None:
-        print(template, end="")
+        print(template)
         return
     console = Console(soft_wrap=True)
     console.print(

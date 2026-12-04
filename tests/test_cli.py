@@ -367,6 +367,16 @@ def test_config_template_is_loadable(tmp_path: Path) -> None:
     assert options.config_path == str(target)
 
 
+def test_config_template_plain_and_rich_output_match() -> None:
+    rich = run_cli(["--en", "config", "template"])
+    plain = run_cli(["--en", "config", "template"], env_extra={"SKFMT_PLAIN": "1"})
+    assert rich.returncode == 0
+    assert plain.returncode == 0
+    assert rich.stdout == plain.stdout
+    assert rich.stdout.endswith("\n")
+    assert not rich.stdout.endswith("\n\n")
+
+
 def test_config_template_uses_selected_language() -> None:
     chinese = run_cli(["config", "template", "--zh"])
     english = run_cli(["config", "template", "--en"])
