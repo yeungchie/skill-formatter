@@ -89,6 +89,8 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 退出码：`0` 成功；`1` check/diff 有差异；`2` 用法、IO、解析/校验失败或 strict 警告。
 
+`format` 一次到位：格式化后的结果再次 `format` 不会变化，直接 `check` 应通过。该不变性由回归测试与实战测试门禁保障，不在用户运行时额外校验。
+
 `stdin` 格式化模式出错时会把输入原字节写回 stdout 并返回 2，保证 `:%!skfmt format` 与编辑器不会丢文本。
 
 `stdin` 读取到 EOF 为止；POSIX 终端用 `Ctrl+D` 结束输入，Windows 控制台通常用 `Ctrl+Z`，或改用管道/重定向输入。

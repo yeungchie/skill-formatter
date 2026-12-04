@@ -35,6 +35,25 @@ def test_stdin_filter() -> None:
     assert 'procedure(foo(a "t")\n    a = 1\n)\n' == result.stdout
 
 
+def test_format_reaches_final_form_in_one_pass(tmp_path: Path) -> None:
+    path = tmp_path / "one_pass.il"
+    path.write_text(
+        "a=1\nbb=22\nfoo(1 2)\nprocedure(bar()\nwhen(a&&b\nx=1\n)\n)\n",
+        encoding="utf-8",
+    )
+    first = run_cli(["--en", "format", "-w", str(path)])
+    assert first.returncode == 0
+    once = path.read_bytes()
+
+    check = run_cli(["--en", "check", str(path)])
+    assert check.returncode == 0
+    assert "All files are formatted." in check.stdout
+
+    second = run_cli(["--en", "format", "-w", str(path)])
+    assert second.returncode == 0
+    assert path.read_bytes() == once
+
+
 def test_version_output() -> None:
     result = run_cli(["--version"])
     assert result.returncode == 0
