@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from .ast import Node
 from .lexer import LexError, LexResult, lex
 from .options import Options
-from .parser import ParseIssue, Parser
+from .parser import BINARY, ParseIssue, Parser
 
 
 class FormatError(Exception):
@@ -455,11 +455,28 @@ class Renderer:
             self.out.write(" " + node.value + " ")
             self.render(right, indent)
         else:
-            self.render(left, indent)
-            self.out.newline(indent + self.options.indent)
-            tight = node.value in {"->", "~>"}
-            self.out.write(node.value + ("" if tight else " "))
-            self.render(right, indent + self.options.indent)
+            head, segments = self._split_binary_chain(node)
+            self.render(head, indent)
+            for op, operand in segments:
+                self.out.newline(indent + self.options.indent)
+                self.out.write(op + " ")
+                self.render(operand, indent + self.options.indent)
+
+    def _split_binary_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
+        info = BINARY.get(node.value)
+        if info is None:
+            return node, []
+        prec = info[0]
+        segments: list[tuple[str, Node]] = []
+        current = node
+        while current.kind == "binary" and current.value not in {"->", "~>"}:
+            current_info = BINARY.get(current.value)
+            if current_info is None or current_info[0] != prec:
+                break
+            segments.append((current.value, current.children[1]))
+            current = current.children[0]
+        segments.reverse()
+        return current, segments
 
     def _split_arrow_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
         segments: list[tuple[str, Node]] = []
