@@ -259,6 +259,8 @@ def _apply_cli_options(args: argparse.Namespace, options: Options) -> Options:
     cats = set(options.categories)
     if args.cats is not None:
         cats = {name for occurrence in args.cats for token in occurrence for name in token}
+        if "precedence-parens" in cats:
+            cats.add("wrapping")
         if "wrapping" in cats:
             cats.update({"indent", "spacing", "comments"})
         if "comments" in cats:

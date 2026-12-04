@@ -231,6 +231,12 @@ def test_cats_rejects_unknown_names() -> None:
     assert "unknown categories: nope" in result.stderr
 
 
+def test_cats_precedence_parens_enables_wrapping() -> None:
+    result = run_cli(["format", "--cats", "precedence-parens", "tight-brackets"], "a+b*c\n")
+    assert result.returncode == 0
+    assert result.stdout == "a + (b * c)\n"
+
+
 def test_quiet_suppresses_warnings() -> None:
     source = "(+ a b)\n"
     loud = run_cli(["--en", "format"], source)

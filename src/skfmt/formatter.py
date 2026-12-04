@@ -473,12 +473,14 @@ class Renderer:
             else:
                 self.render(right, indent)
         else:
+            info = BINARY.get(node.value)
+            prec = info[0] if info is not None else 0
             head, segments = self._split_binary_chain(node)
-            self.render(head, indent)
+            self._render_operand(head, indent, prec, node.value, False)
             for op, operand in segments:
                 self.out.newline(indent + self.options.indent)
                 self.out.write(op + " ")
-                self.render(operand, indent + self.options.indent)
+                self._render_operand(operand, indent + self.options.indent, prec, op, True)
 
     def _split_binary_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
         info = BINARY.get(node.value)
@@ -497,12 +499,61 @@ class Renderer:
         return current, segments
 
     def _render_binary_block(self, node: Node, indent: int) -> None:
+        info = BINARY.get(node.value)
+        prec = info[0] if info is not None else 0
         head, segments = self._split_binary_chain(node)
-        self.render(head, indent)
+        self._render_operand(head, indent, prec, node.value, False)
         for op, operand in segments:
             self.out.newline(indent)
             self.out.write(op + " ")
-            self.render(operand, indent)
+            self._render_operand(operand, indent, prec, op, True)
+
+    def _render_operand(
+        self,
+        node: Node,
+        indent: int,
+        parent_prec: int,
+        parent_value: str,
+        is_right: bool,
+    ) -> None:
+        if not self._needs_precedence_parens(node, parent_prec, parent_value, is_right):
+            self.render(node, indent)
+            return
+        flat = self.flat(node)
+        if flat is not None:
+            left, right = self._pad_pair(flat)
+            wrapped = f"({left}{flat}{right})"
+            if self._fits(wrapped):
+                self.out.write(wrapped)
+                return
+        self.out.write("(")
+        child_indent = indent + self.options.indent
+        self.out.newline(child_indent)
+        self._render_binary_block(node, child_indent)
+        self.out.newline(indent)
+        self.out.write(")")
+
+    def _needs_precedence_parens(
+        self,
+        node: Node,
+        parent_prec: int,
+        parent_value: str,
+        is_right: bool,
+    ) -> bool:
+        if not self.options.enabled("precedence-parens") or node.kind != "binary":
+            return False
+        if node.value in {"->", "~>", "."}:
+            return False
+        info = BINARY.get(node.value)
+        if info is None:
+            return False
+        prec, _ = info
+        if prec > parent_prec:
+            return True
+        parent = BINARY.get(parent_value)
+        return bool(
+            is_right and parent is not None and prec == parent_prec and parent[1] == "right"
+        )
 
     def _split_arrow_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
         segments: list[tuple[str, Node]] = []
@@ -529,7 +580,12 @@ class Renderer:
         base, segments = self._split_arrow_chain(node)
         self.reserve += 1
         try:
-            self.render(base, indent)
+            if base.kind == "binary" and base.value not in {"->", "~>"}:
+                self.out.write("(")
+                self.render(base, indent)
+                self.out.write(")")
+            else:
+                self.render(base, indent)
         finally:
             self.reserve -= 1
         chain_indent = indent + self.options.indent
@@ -1059,15 +1115,48 @@ class Renderer:
                     operand = f"({left}{operand}{right})"
                 return node.value + operand
             return operand + node.value
-        if node.kind in {"binary", "assign"}:
+        if node.kind == "assign":
             left = self.flat(node.children[0])
             right = self.flat(node.children[1])
             if left is None or right is None:
                 return None
+            return f"{left} {node.value} {right}"
+        if node.kind == "binary":
+            info = BINARY.get(node.value)
+            if info is None:
+                left = self.flat(node.children[0])
+                right = self.flat(node.children[1])
+            else:
+                prec = info[0]
+                left = self._flat_operand(node.children[0], prec, node.value, False)
+                right = self._flat_operand(node.children[1], prec, node.value, True)
+            if left is None or right is None:
+                return None
             if node.value in {"->", "~>"}:
+                if node.children[0].kind == "binary" and node.children[0].value not in {
+                    "->",
+                    "~>",
+                }:
+                    pad_left, pad_right = self._pad_pair(left)
+                    left = f"({pad_left}{left}{pad_right})"
                 return f"{left}{node.value}{right}"
             return f"{left} {node.value} {right}"
         return None
+
+    def _flat_operand(
+        self,
+        node: Node,
+        parent_prec: int,
+        parent_value: str,
+        is_right: bool,
+    ) -> str | None:
+        text = self.flat(node)
+        if text is None:
+            return None
+        if self._needs_precedence_parens(node, parent_prec, parent_value, is_right):
+            left, right = self._pad_pair(text)
+            return f"({left}{text}{right})"
+        return text
 
     def _flat_force(self, node: Node) -> str | None:
         if node.kind == "plist" and node.value == "[":

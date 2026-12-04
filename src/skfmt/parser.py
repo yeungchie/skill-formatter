@@ -395,7 +395,7 @@ class Parser:
         if token.kind == "comment":
             raise ParseIssue("comment in expression")
         if token.kind == "atom":
-            if context == Context.CODE:
+            if context in {Context.CODE, Context.UNKNOWN}:
                 parts = self._assignment_parts(token)
                 if parts is not None:
                     self._replace_current_token(parts)
@@ -542,7 +542,7 @@ class Parser:
             self.take()
             if token.text in {"'", "`"}:
                 sub_context = Context.DATA if token.text == "'" else Context.TEMPLATE
-                operand = self.parse_expr(sub_context, 0, False)
+                operand = self.parse_primary(sub_context, False)
             else:
                 operand = self.parse_expr(Context.CODE, 0, True)
             return Node(

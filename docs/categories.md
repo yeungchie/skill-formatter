@@ -2,7 +2,7 @@
 
 `skfmt` 的格式化行为按分类（CATS）组织，默认全部开启。命令行用 `--cats` 指定要开启的分类，配置文件用 `[categories]` 下的布尔值开关。
 
-- `--cats` 只开启列出的分类；如果列表包含 `wrapping`，会自动补齐 `indent`、`spacing`、`comments`；如果包含 `comments`，会自动补齐 `indent`。
+- `--cats` 只开启列出的分类；如果列表包含 `wrapping`，会自动补齐 `indent`、`spacing`、`comments`；如果包含 `comments`，会自动补齐 `indent`；如果包含 `precedence-parens`，会自动补齐 `wrapping` 及其依赖。
 - 配置文件关闭某个分类时不会自动补依赖：关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，关闭 `spacing` 或 `comments` 会关闭 `wrapping`，并输出警告。
 
 以下示例只切换当前分类，其他分类保持默认开启。
@@ -14,6 +14,7 @@
 | `indent` | 开启 | 按结构缩进 |
 | `spacing` | 开启 | 行内空白与尾注释空白 |
 | `tight-brackets` | 开启 | 括号内侧紧贴 |
+| `precedence-parens` | 开启 | 按优先级给高优先级子表达式补括号 |
 | `align-assignments` | 开启 | 顶层连续赋值对齐 `=` 与 `;` |
 | `wrapping` | 开启 | 结构重排与按行宽折行 |
 | `comments` | 开启 | 独立注释重排缩进 |
@@ -233,6 +234,37 @@ foo( a b { x y } v[ i ] )
 ```
 
 作用于圆括号、花括号与方括号。
+
+## precedence-parens
+
+输入：
+
+```lisp
+x = aaa + bbb * ccc + ddd
+```
+
+开启：
+
+```lisp
+x = aaa + (bbb * ccc) + ddd
+```
+
+只给优先级更高的子表达式补括号，同级左结合链保持原样；右结合同级用括号澄清：
+
+```lisp
+a - b - c
+a ** (b ** c)
+```
+
+箭头链 `->`/`~>` 与 `.` 属性访问保持紧贴，不加优先级括号。
+
+关闭：
+
+```lisp
+x = aaa + bbb * ccc + ddd
+```
+
+括号只表达已解析出的结合关系，不改变求值顺序。
 
 ## align-assignments
 

@@ -9,6 +9,7 @@ CATEGORIES: tuple[str, ...] = (
     "indent",
     "spacing",
     "tight-brackets",
+    "precedence-parens",
     "align-assignments",
     "wrapping",
     "comments",
@@ -61,6 +62,9 @@ class Options:
             if missing:
                 cats.discard("wrapping")
                 warnings.append("wrapping disabled because " + ", ".join(missing) + " disabled")
+        if "precedence-parens" in cats and "wrapping" not in cats:
+            cats.discard("precedence-parens")
+            warnings.append("precedence-parens disabled because wrapping disabled")
         return Options(
             width=self.width,
             indent=self.indent,

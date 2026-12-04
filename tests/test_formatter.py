@@ -115,7 +115,7 @@ def test_wide_binary_chain_breaks_each_operator() -> None:
 
     mixed = "x = aaa + bbb * ccc + ddd"
     assert format_source(mixed, Options(width=20)).text == (
-        "x = (\n    aaa\n    + bbb * ccc\n    + ddd\n)\n"
+        "x = (\n    aaa\n    + (bbb * ccc)\n    + ddd\n)\n"
     )
 
     condition = "if(" + " && ".join(["123"] * 8) + "\nthen\n    t\n)\n"
@@ -132,6 +132,37 @@ def test_wide_binary_chain_breaks_each_operator() -> None:
         "    t\n"
         ")\n"
     )
+
+
+def test_precedence_parens() -> None:
+    cases = {
+        "a + b * c": "a + (b * c)\n",
+        "a * b + c": "(a * b) + c\n",
+        "a + b * c ** d": "a + (b * (c ** d))\n",
+        "a ** b * c": "(a ** b) * c\n",
+        "a ** b ** c": "a ** (b ** c)\n",
+        "a - b - c": "a - b - c\n",
+        "a || b && c": "a || (b && c)\n",
+        "a && b || c": "(a && b) || c\n",
+        "a == b && c == d": "(a == b) && (c == d)\n",
+        "a << b + c": "a << (b + c)\n",
+        "a & b == c": "a & (b == c)\n",
+        "(a + b) * c": "(a + b) * c\n",
+        "a . b -> c": "(a . b)->c\n",
+    }
+    for source, expected in cases.items():
+        assert format_source(source).text == expected
+
+    without = frozenset(CATEGORIES) - {"precedence-parens"}
+    assert format_source("a + b * c", Options(categories=without)).text == "a + b * c\n"
+    spaced = frozenset(CATEGORIES) - {"tight-brackets"}
+    assert format_source("a + b * c", Options(categories=spaced)).text == "a + ( b * c )\n"
+
+
+def test_precedence_parens_requires_wrapping() -> None:
+    options = Options(categories=frozenset({"precedence-parens"})).normalized()
+    assert "precedence-parens" not in options.categories
+    assert any("precedence-parens disabled" in warning for warning in options.warnings)
 
 
 def test_invalid_property_access_is_left_opaque() -> None:

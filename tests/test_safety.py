@@ -32,4 +32,4 @@ def test_grouped_infix_is_not_flattened() -> None:
     source = "!(_Code(t_s close) == 42 && _Code(t_s close + 1) == 47)\n"
     result = format_source(source)
     assert "!(" in result.text
-    assert "== 42 &&" in result.text
+    assert "== 42) && (" in result.text
