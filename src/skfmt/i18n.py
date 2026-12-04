@@ -44,8 +44,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "base_indent": "Base indentation for selected fragments or the outermost form.",
         "stdin_path": "Path stdin represents, used to locate {config}.",
         "cats": (
-            "Categories to enable (space or comma separated; repeatable): {categories}. "
-            "Required prerequisites are added. Default: all."
+            "Categories to enable as NAME[:VALUE] (space or comma separated; repeatable): "
+            "{categories}. VALUE is true/false/1/0 (case-insensitive); omitted VALUE means true. "
+            "Only listed categories are enabled; prerequisites are added."
         ),
         "config": "Read settings from PATH instead of searching for {config}.",
         "config_file": "Config file to read or update.",
@@ -79,6 +80,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "err_range_one_based": "line numbers are 1-based",
         "err_range_order": "range end must not be before start",
         "err_category_unknown": "unknown categories: {names}",
+        "err_category_name": "category name is empty",
+        "err_category_value": "category {name} does not accept value {value}",
         "err_width_integer": "line width must be an integer",
         "err_width_minimum": "line width must be >= 20",
         "err_strict_best_effort": "--strict and --best-effort are mutually exclusive",
@@ -121,7 +124,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "base_indent": "选区片段或最外层 form 的起始缩进。",
         "stdin_path": "stdin 对应的文件路径，用于查找 {config}。",
         "cats": (
-            "启用的分类（空格或逗号分隔，可重复）：{categories}；会自动补齐依赖分类。默认全部。"
+            "启用的分类，写作 NAME[:VALUE]（空格或逗号分隔，可重复）：{categories}。"
+            "VALUE 为 true/false/1/0（大小写不敏感）；省略 VALUE 等于 true。"
+            "只启用列出的分类；会自动补齐依赖分类。"
         ),
         "config": "从 PATH 读取配置，不再向上查找 {config}。",
         "config_file": "要读取或写入的配置文件。",
@@ -155,6 +160,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "err_range_one_based": "行号从 1 开始",
         "err_range_order": "范围结束行不能早于开始行",
         "err_category_unknown": "未知的格式分类: {names}",
+        "err_category_name": "分类名不能为空",
+        "err_category_value": "分类 {name} 不接受值 {value}",
         "err_width_integer": "行宽必须是整数",
         "err_width_minimum": "行宽必须 >= 20",
         "err_strict_best_effort": "--strict 与 --best-effort 互斥",

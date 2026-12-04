@@ -1,24 +1,37 @@
 # 格式分类（CATS）
 
-`skfmt` 的格式化行为按分类（CATS）组织，默认全部开启。命令行用 `--cats` 指定要开启的分类，配置文件用 `[categories]` 下的布尔值开关。
+`skfmt` 的格式化行为按分类（CATS）组织，默认全部开启。命令行用 `--cats NAME[:VALUE]` 指定，配置文件用 `[categories]` 下的同名键；值可以是布尔值、`1`/`0` 或字符串。
 
 - `--cats` 只开启列出的分类；如果列表包含 `wrapping`，会自动补齐 `indent`、`spacing`、`comments`；如果包含 `comments`，会自动补齐 `indent`；如果包含 `precedence-parens`，会自动补齐 `wrapping` 及其依赖。
 - 配置文件关闭某个分类时不会自动补依赖：关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，关闭 `spacing` 或 `comments` 会关闭 `wrapping`，并输出警告。
+- `VALUE` 省略或为空等于 `true`；`true`/`false`/`1`/`0` 大小写不敏感。当前所有分类都是布尔型，其他字符串会报错。
 
-以下示例只切换当前分类，其他分类保持默认开启。
+命令行与配置等价：
 
-| 分类 | 默认 | 作用 |
-| --- | --- | --- |
-| `eol` | 开启 | 统一 LF、去行尾空白、补结尾换行 |
-| `blank-lines` | 开启 | 空行归一、顶层语句空行、注释组前空行 |
-| `indent` | 开启 | 按结构缩进 |
-| `spacing` | 开启 | 行内空白与尾注释空白 |
-| `tight-brackets` | 开启 | 括号内侧紧贴 |
-| `precedence-parens` | 开启 | 按优先级给高优先级子表达式补括号 |
-| `align-assignments` | 开启 | 顶层连续赋值对齐 `=` 与 `;` |
-| `wrapping` | 开启 | 结构重排与按行宽折行 |
-| `comments` | 开启 | 独立注释重排缩进 |
-| `end-marker` | 开启 | 整文件末尾补 `; END` |
+```sh
+skfmt format --cats eol:false file.il
+skfmt format --cats eol:0 file.il
+```
+
+```toml
+[categories]
+eol = false
+```
+
+以下示例只切换当前分类。注意 `--cats` 采用白名单语义：只启用列出的分类，未列出的分类关闭；配置文件则只改指定键，其余键保持默认值。
+
+| 分类 | 默认 | 取值 | 作用 |
+| --- | --- | --- | --- |
+| `eol` | 开启 | `true`/`false`/`1`/`0` | 统一 LF、去行尾空白、补结尾换行 |
+| `blank-lines` | 开启 | `true`/`false`/`1`/`0` | 空行归一、顶层语句空行、注释组前空行 |
+| `indent` | 开启 | `true`/`false`/`1`/`0` | 按结构缩进 |
+| `spacing` | 开启 | `true`/`false`/`1`/`0` | 行内空白与尾注释空白 |
+| `tight-brackets` | 开启 | `true`/`false`/`1`/`0` | 括号内侧紧贴 |
+| `precedence-parens` | 开启 | `true`/`false`/`1`/`0` | 按优先级给高优先级子表达式补括号 |
+| `align-assignments` | 开启 | `true`/`false`/`1`/`0` | 顶层连续赋值对齐 `=` 与 `;` |
+| `wrapping` | 开启 | `true`/`false`/`1`/`0` | 结构重排与按行宽折行 |
+| `comments` | 开启 | `true`/`false`/`1`/`0` | 独立注释重排缩进 |
+| `end-marker` | 开启 | `true`/`false`/`1`/`0` | 整文件末尾补 `; END` |
 
 ## eol
 

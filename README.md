@@ -82,7 +82,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 120 |
 | `--base-indent N` | 指定选区片段或最外层 form 的起始缩进 |
 | `--stdin-path PATH` | stdin 输入对应的真实文件路径 |
-| `--cats CAT [CAT ...]` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
+| `--cats NAME[:VALUE] ...` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
 | `--strict` | 任一警告视为错误 |
 | `--best-effort` | 未确认语法使用保守空白布局 |
 | `-v, --verbose` | 向 stderr 输出配置来源与每个输入的状态 |
@@ -125,13 +125,15 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `comments` | 独立注释重排缩进 |
 | `end-marker` | 整文件格式化时，文件末尾没有 `; END` 则补上 |
 
+`--cats` 每项写作 `NAME[:VALUE]`：`VALUE` 接受 `true` / `false` / `1` / `0`（大小写不敏感），省略或空值等于 `true`。当前分类都是布尔型；其他字符串会在分类校验时报错。只启用列出的分类，未列出的分类关闭。
+
 每个分类开启/关闭后的具体差异与前后示例见 [docs/categories.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/categories.md)。
 
 不含 `wrapping` 的分类组合（例如 `--cats eol blank-lines indent spacing tight-brackets align-assignments comments`）进入保守模式：保留原换行位置，只做缩进、空白、注释、空行与行尾归一。`precedence-parens` 需要 `wrapping`；`--cats` 选定它时会自动补齐 `wrapping` 及其依赖。关闭 `indent`、`spacing` 或 `comments` 也会关闭 `wrapping`，并输出警告。
 
 `end-marker` 只作用于整文件格式化：通过文件/目录参数或 `--stdin-path` 输入的文本会检查并补 `; END`；`--lines` 选区与纯 stdin 片段不会补，避免在 `:'<,'>!skfmt` 等过滤场景中把标记插进选区末尾。
 
-`--cats` 会连续读取后面的分类名；文件或目录路径请放在它前面，或用 `--cats=...` / `--` 结束分类列表。
+`--cats` 会连续读取后面的分类表达式；文件或目录路径请放在它前面，或用 `--cats=...` / `--` 结束分类列表。
 
 `--lines` 需要结构重排，因此与关闭 `wrapping` 的组合会直接报错，不会静默忽略。
 
@@ -154,9 +156,12 @@ eol = true
 blank-lines = true
 indent = true
 spacing = true
-end-marker = true
+tight-brackets = true
+precedence-parens = true
+align-assignments = true
 wrapping = true
 comments = true
+end-marker = true
 
 [safety]
 unknown = "opaque"        # opaque | error | conservative（保守空白布局）
@@ -168,6 +173,8 @@ hanging = ["let", "letseq", "letrec", "prog", "case", "if", "when", "unless", "w
 ```
 
 `wrapping` 需要 `indent`、`spacing` 与 `comments`；显式关闭其中任一分类会关闭 `wrapping`。`comments` 需要 `indent`。
+
+`categories.*` 也接受 `1` / `0` 或字符串 `"true"` / `"false"`；当前分类不支持其他字符串模式。
 
 `rules.hanging` 控制调用/特殊 form 的首参数是否留在头行；`procedure`、`lambda`、`defclass` 等定义的签名固定留在头行。
 

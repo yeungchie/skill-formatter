@@ -23,7 +23,7 @@ from .formatter import FormatError, FormatResult, format_range, format_source
 from .i18n import TEXTS, detect_language
 from .i18n import text as tr
 from .identity import CONFIG_NAME, TOOL_NAME
-from .options import CATEGORIES, Options
+from .options import CATEGORIES, CategoryValue, Options, validate_category_value
 from .ui import Console, RawDescriptionRichHelpFormatter, Syntax
 
 
@@ -45,14 +45,35 @@ def _parse_line_range(text: str, lang: str = "en") -> tuple[int | None, int | No
     return start, end
 
 
-def _parse_categories(text: str, lang: str = "en") -> list[str]:
-    names = [part.strip() for part in text.split(",") if part.strip()]
-    unknown = [name for name in names if name not in CATEGORIES]
+def _parse_categories(text: str, lang: str = "en") -> list[tuple[str, CategoryValue]]:
+    entries: list[tuple[str, CategoryValue]] = []
+    unknown: list[str] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, separator, raw = part.partition(":")
+        name = name.strip()
+        if not name:
+            raise argparse.ArgumentTypeError(tr(lang, "err_category_name"))
+        if name not in CATEGORIES:
+            unknown.append(name)
+            continue
+        raw = raw.strip()
+        if not separator or raw == "":
+            entries.append((name, True))
+            continue
+        try:
+            entries.append((name, validate_category_value(name, raw)))
+        except (TypeError, ValueError) as exc:
+            raise argparse.ArgumentTypeError(
+                tr(lang, "err_category_value").format(name=name, value=raw)
+            ) from exc
     if unknown:
         raise argparse.ArgumentTypeError(
             tr(lang, "err_category_unknown").format(names=", ".join(unknown))
         )
-    return names
+    return entries
 
 
 def _parse_width(text: str, lang: str = "en") -> int:
@@ -88,7 +109,7 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
     def parse_line_range(value: str) -> tuple[int | None, int | None]:
         return _parse_line_range(value, lang)
 
-    def parse_categories(value: str) -> list[str]:
+    def parse_categories(value: str) -> list[tuple[str, CategoryValue]]:
         return _parse_categories(value, lang)
 
     def parse_width(value: str) -> int:
@@ -256,15 +277,21 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
 
 
 def _apply_cli_options(args: argparse.Namespace, options: Options) -> Options:
-    cats = set(options.categories)
+    cats: dict[str, CategoryValue] = dict(options.category_values())
     if args.cats is not None:
-        cats = {name for occurrence in args.cats for token in occurrence for name in token}
-        if "precedence-parens" in cats:
-            cats.add("wrapping")
-        if "wrapping" in cats:
-            cats.update({"indent", "spacing", "comments"})
-        if "comments" in cats:
-            cats.add("indent")
+        cats = {}
+        for occurrence in args.cats:
+            for token in occurrence:
+                for name, value in token:
+                    cats[name] = value
+        if cats.get("precedence-parens") is not False and "precedence-parens" in cats:
+            cats.setdefault("wrapping", True)
+        if cats.get("wrapping") is not False and "wrapping" in cats:
+            cats.setdefault("indent", True)
+            cats.setdefault("spacing", True)
+            cats.setdefault("comments", True)
+        if cats.get("comments") is not False and "comments" in cats:
+            cats.setdefault("indent", True)
     unknown = options.unknown
     if args.strict:
         unknown = "error"
@@ -274,7 +301,7 @@ def _apply_cli_options(args: argparse.Namespace, options: Options) -> Options:
         width=args.line_width if args.line_width is not None else options.width,
         indent=options.indent,
         base_indent=args.base_indent if args.base_indent is not None else options.base_indent,
-        categories=frozenset(cats),
+        categories=cats,
         unknown=unknown,
         in_scheme=options.in_scheme,
         case_mode=options.case_mode,

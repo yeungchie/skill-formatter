@@ -3,7 +3,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from skfmt import __version__
+import pytest
+
+from skfmt import CATEGORIES, __version__
 from skfmt.config import load_config
 
 
@@ -256,6 +258,44 @@ def test_cats_precedence_parens_enables_wrapping() -> None:
     assert result.stdout == "a + (b * c)\n"
 
 
+@pytest.mark.parametrize("value", ["eol", "eol:true", "eol:TRUE", "eol:1"])
+def test_cats_true_value_forms(value: str) -> None:
+    result = run_cli(["format", "--cats", value], "foo(1)\r\n")
+    assert result.returncode == 0
+    assert result.stdout == "foo(1)\n"
+
+
+@pytest.mark.parametrize("value", ["eol:false", "eol:FALSE", "eol:0"])
+def test_cats_false_value_forms(value: str) -> None:
+    from skfmt.cli import _parse_categories
+
+    assert _parse_categories(value) == [("eol", False)]
+
+
+def test_cats_empty_value_is_true() -> None:
+    result = run_cli(["format", "--cats", "eol:"], "foo(1)\r\n")
+    assert result.returncode == 0
+    assert result.stdout == "foo(1)\n"
+
+
+def test_cats_repeated_value_last_wins() -> None:
+    result = run_cli(["format", "--cats", "eol:false", "--cats", "eol"], "foo(1)\r\n")
+    assert result.returncode == 0
+    assert result.stdout == "foo(1)\n"
+
+
+def test_cats_comma_separated_value_forms() -> None:
+    from skfmt.cli import _parse_categories
+
+    assert _parse_categories("eol:1, indent:0") == [("eol", True), ("indent", False)]
+
+
+def test_cats_rejects_invalid_value() -> None:
+    result = run_cli(["format", "--cats", "eol:other"], "a=1\n", env_extra={"SKFMT_LANG": "en"})
+    assert result.returncode == 2
+    assert "category eol does not accept value other" in result.stderr
+
+
 def test_quiet_suppresses_warnings() -> None:
     source = "(+ a b)\n"
     loud = run_cli(["--en", "format"], source)
@@ -384,6 +424,7 @@ def test_config_template_is_loadable(tmp_path: Path) -> None:
     assert options.base_indent is None
     assert options.unknown == "opaque"
     assert options.config_path == str(target)
+    assert set(options.categories) == set(CATEGORIES)
 
 
 def test_config_template_plain_and_rich_output_match() -> None:
@@ -512,6 +553,21 @@ def test_config_set_boolean_and_list_values(tmp_path: Path) -> None:
     options = load_config(target)
     assert "wrapping" not in options.categories
     assert options.hanging == ("let", "quote")
+
+
+def test_config_set_category_numeric_and_string_values(tmp_path: Path) -> None:
+    target = tmp_path / "skfmt.toml"
+    target.write_text("", encoding="utf-8")
+    zero = run_cli(["--en", "config", "set", "categories.eol", "0"], cwd=tmp_path)
+    assert zero.returncode == 0
+    assert "eol = false" in target.read_text(encoding="utf-8")
+    options = load_config(target)
+    assert not options.enabled("eol")
+
+    text = target.read_text(encoding="utf-8")
+    invalid = run_cli(["--en", "config", "set", "categories.eol", "other"], cwd=tmp_path)
+    assert invalid.returncode == 2
+    assert target.read_text(encoding="utf-8") == text
 
 
 def test_config_set_unset_restores_default(tmp_path: Path) -> None:

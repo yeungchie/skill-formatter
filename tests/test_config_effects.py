@@ -1,7 +1,9 @@
 from pathlib import Path
 
+import pytest
+
 from skfmt import format_source
-from skfmt.config import load_config
+from skfmt.config import ConfigError, load_config
 
 
 def _config(tmp_path: Path, text: str):
@@ -79,6 +81,33 @@ def test_categories_comments(tmp_path: Path) -> None:
     )
     assert result.text == "procedure(a()\n; c\n    1\n)\n"
     assert any("comments" in warning for warning in result.warnings)
+
+
+def test_categories_accept_boolean_numeric_and_string_values(tmp_path: Path) -> None:
+    options = _config(
+        tmp_path,
+        '[categories]\neol = 1\nspacing = "FALSE"\ncomments = "true"\n',
+    )
+    assert options.enabled("eol")
+    assert not options.enabled("spacing")
+    assert options.enabled("comments")
+
+
+def test_categories_numeric_strings_match_numeric_booleans(tmp_path: Path) -> None:
+    options = _config(
+        tmp_path,
+        '[categories]\neol = "1"\nspacing = "0"\ncomments = 1\n',
+    )
+    assert options.enabled("eol")
+    assert not options.enabled("spacing")
+    assert options.enabled("comments")
+
+
+def test_categories_reject_invalid_values(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="categories.eol"):
+        _config(tmp_path, "[categories]\neol = 2\n")
+    with pytest.raises(ConfigError, match="categories.eol"):
+        _config(tmp_path, '[categories]\neol = "other"\n')
 
 
 def test_rules_case(tmp_path: Path) -> None:

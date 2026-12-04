@@ -8,14 +8,20 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .identity import CONFIG_NAME, TOOL_NAME
-from .options import CATEGORIES, DEFAULT_HANGING, Options
+from .options import (
+    CATEGORIES,
+    CATEGORY_SPECS,
+    DEFAULT_HANGING,
+    Options,
+    validate_category_value,
+)
 
 
 class ConfigError(Exception):
     pass
 
 
-ValueKind = Literal["int", "bool", "str", "list-str"]
+ValueKind = Literal["int", "bool", "str", "list-str", "category"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +56,9 @@ def _build_keys() -> dict[str, KeySpec]:
         ),
     }
     for name in CATEGORIES:
-        keys[f"categories.{name}"] = KeySpec("categories", name, "bool", True)
+        keys[f"categories.{name}"] = KeySpec(
+            "categories", name, "category", CATEGORY_SPECS[name].default
+        )
     return keys
 
 
@@ -67,7 +75,7 @@ def config_key_spec(key: str) -> KeySpec:
 def config_option_value(options: Options, key: str) -> Any:
     spec = config_key_spec(key)
     if spec.section == "categories":
-        return spec.name in options.categories
+        return options.value(spec.name)
     if key == "format.width":
         return options.width
     if key == "format.indent":
@@ -86,7 +94,9 @@ def config_option_value(options: Options, key: str) -> Any:
 def format_config_value(value: Any, spec: KeySpec) -> str:
     if value is None:
         return "unset"
-    if spec.kind == "bool":
+    if spec.kind in {"bool", "category"}:
+        if isinstance(value, str):
+            return json.dumps(value, ensure_ascii=False)
         return "true" if value else "false"
     if spec.kind == "int":
         return str(value)
@@ -108,6 +118,17 @@ def parse_config_value(key: str, raw: str) -> Any | None:
         if lowered in {"false", "0"}:
             return False
         raise ConfigError(f"{key} must be true or false")
+    if spec.kind == "category":
+        raw_value: object = text
+        if text[:1] in {'"', "'"}:
+            try:
+                raw_value = tomllib.loads(f"value = {text}")["value"]
+            except tomllib.TOMLDecodeError as exc:
+                raise ConfigError(f"{key} must be a boolean or string") from exc
+        try:
+            return validate_category_value(spec.name, raw_value)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(f"{key}: {exc}") from exc
     if spec.kind == "int":
         try:
             value = int(text, 10)
@@ -241,6 +262,8 @@ indent = 4
 
 [categories]
 # Enable or disable individual formatting categories.
+# Each category accepts true/false/1/0; categories that define string modes
+# also accept the documented mode name.
 # "wrapping" requires indent, spacing and comments; disabling any of them
 # turns wrapping off and keeps the original line breaks.
 eol = true
@@ -254,10 +277,14 @@ spacing = true
 # Keep delimiters tight: true writes foo(a b) and {x y};
 # false writes foo( a b ) and { x y }.
 tight-brackets = true
+# Add parentheses around higher-precedence subexpressions.
+precedence-parens = true
 # Align consecutive assignments that have no blank line between them.
 align-assignments = true
 wrapping = true
 comments = true
+# Add the trailing ; END marker to whole-file formatting.
+end-marker = true
 
 [safety]
 # What to do with a top-level form that uses reader syntax the parser does
@@ -300,6 +327,7 @@ indent = 4
 
 [categories]
 # 分别开启或关闭各格式化分类。
+# 每个分类接受 true/false/1/0；定义了字符串模式的分类还接受文档列出的模式名。
 # "wrapping" 需要 indent、spacing 与 comments；关闭其中任一分类会关闭 wrapping，
 # 保留原有换行位置。
 eol = true
@@ -310,10 +338,14 @@ indent = true
 spacing = true
 # 括号内侧是否紧凑：true 写 foo(a b) 与 {x y}；false 写 foo( a b ) 与 { x y }。
 tight-brackets = true
+# 按优先级给高优先级子表达式补小括号。
+precedence-parens = true
 # 连续且无空行的赋值语句对齐 = 与行尾注释。
 align-assignments = true
 wrapping = true
 comments = true
+# 整文件格式化时在末尾补 ; END 标记。
+end-marker = true
 
 [safety]
 # 顶层 form 使用解析器无法识别的读取器语法时如何处理：
@@ -397,14 +429,16 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
     if base_indent is not None and (not isinstance(base_indent, int) or base_indent < 0):
         raise ConfigError("format.base_indent must be a non-negative integer")
 
-    enabled = set(CATEGORIES)
+    enabled = {name: CATEGORY_SPECS[name].default for name in CATEGORIES}
     for key, value in cats.items():
-        if not isinstance(value, bool):
-            raise ConfigError(f"categories.{key} must be a boolean")
-        if value:
-            enabled.add(key)
+        try:
+            normalized = validate_category_value(key, value)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(f"categories.{key}: {exc}") from exc
+        if normalized is False:
+            enabled.pop(key, None)
         else:
-            enabled.discard(key)
+            enabled[key] = normalized
 
     unknown = safety.get("unknown", "opaque")
     if unknown not in {"opaque", "error", "conservative"}:
@@ -423,7 +457,7 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
         width=width,
         indent=indent,
         base_indent=base_indent,
-        categories=frozenset(enabled),
+        categories=enabled,
         unknown=unknown,
         in_scheme=in_scheme,
         case_mode=case_mode,

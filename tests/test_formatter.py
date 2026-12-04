@@ -247,6 +247,15 @@ def test_idempotent() -> None:
         assert format_source(once).text == once
 
 
+def test_options_accept_legacy_sets_and_value_mappings() -> None:
+    legacy = Options(categories=frozenset({"eol"}))
+    assert legacy.enabled("eol")
+    assert not legacy.enabled("wrapping")
+    mapping = Options(categories={"eol": False, "wrapping": True})
+    assert not mapping.enabled("eol")
+    assert mapping.value("wrapping") is True
+
+
 def test_wrapping_off_keeps_line_breaks() -> None:
     from skfmt import CATEGORIES, Options
 
