@@ -282,15 +282,21 @@ class Parser:
         )
 
     # -- expressions ---------------------------------------------------
-    def parse_expr(self, context: str, min_prec: int = 0, allow_convert: bool = True) -> Node:
+    def parse_expr(
+        self,
+        context: str,
+        min_prec: int = 0,
+        allow_convert: bool = True,
+        arg_context: bool = False,
+    ) -> Node:
         blank_before = self.peek().blank_before
-        left = self.parse_primary(context, allow_convert, min_prec)
+        left = self.parse_primary(context, allow_convert, min_prec, arg_context)
 
         while True:
             token = self.peek()
             if token.kind == "lbracket" and token.gap == "":
                 self.take()
-                index = self.parse_expr(Context.CODE, 0, True)
+                index = self.parse_expr(Context.CODE, 0, True, False)
                 close = self.take()
                 if close.kind != "rbracket":
                     raise ParseIssue("expected ']'")
@@ -338,7 +344,7 @@ class Parser:
                         col=token.col + len(op),
                     ),
                 )
-                right = self.parse_expr(context, 10, allow_convert)
+                right = self.parse_expr(context, 10, allow_convert, arg_context)
                 left = Node(
                     "assign",
                     value=op,
@@ -350,6 +356,10 @@ class Parser:
                 continue
             leading = self._leading_infix(token)
             if leading is not None:
+                if arg_context and token.gap:
+                    split = self._attached_unary(token)
+                    if split is not None and split[0] in {"+", "-"}:
+                        break
                 op, rest = leading
                 info = BINARY.get(op)
                 if info is not None and info[0] >= min_prec:
@@ -374,7 +384,7 @@ class Parser:
                 break
             self.take()
             next_min = prec if assoc == "right" else prec + 1
-            right = self.parse_expr(context, next_min, allow_convert)
+            right = self.parse_expr(context, next_min, allow_convert, arg_context)
             kind = "assign" if token.text in ASSIGN_OPS else "binary"
             value = token.text
             if kind == "binary" and value in {"->", "~>"}:
@@ -390,7 +400,13 @@ class Parser:
         left.blank_before = blank_before
         return left
 
-    def parse_primary(self, context: str, allow_convert: bool, min_prec: int = 0) -> Node:
+    def parse_primary(
+        self,
+        context: str,
+        allow_convert: bool,
+        min_prec: int = 0,
+        arg_context: bool = False,
+    ) -> Node:
         token = self.peek()
         if token.kind == "comment":
             raise ParseIssue("comment in expression")
@@ -399,15 +415,15 @@ class Parser:
                 parts = self._assignment_parts(token)
                 if parts is not None:
                     self._replace_current_token(parts)
-                    return self.parse_expr(context, min_prec, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert, arg_context)
                 trailing = self._trailing_infix_parts(token)
                 if trailing is not None:
                     self._replace_current_token(trailing)
-                    return self.parse_expr(context, min_prec, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert, arg_context)
                 infix = self._infix_parts(token)
                 if infix is not None:
                     self._replace_current_token(infix)
-                    return self.parse_expr(context, min_prec, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert, arg_context)
                 split = self._attached_unary(token)
                 if split is not None:
                     op, rest = split
@@ -423,7 +439,7 @@ class Parser:
                             col=token.col + len(op),
                         ),
                     )
-                    operand = self.parse_expr(context, 85, allow_convert)
+                    operand = self.parse_expr(context, 85, allow_convert, arg_context)
                     return Node(
                         "unary",
                         value=op,
@@ -458,7 +474,7 @@ class Parser:
             if token.text in UNARY and token.text not in {"++", "--"}:
                 if self._can_start(self.peek(1)):
                     self.take()
-                    operand = self.parse_expr(context, 85, allow_convert)
+                    operand = self.parse_expr(context, 85, allow_convert, arg_context)
                     return Node(
                         "unary",
                         value=token.text,
@@ -469,7 +485,7 @@ class Parser:
                     )
             if token.text in {"++", "--"} and self._can_start(self.peek(1)):
                 self.take()
-                operand = self.parse_expr(context, 85, allow_convert)
+                operand = self.parse_expr(context, 85, allow_convert, arg_context)
                 return Node(
                     "unary",
                     value=token.text,
@@ -500,7 +516,7 @@ class Parser:
                 )
             if nxt.kind == "lbracket" and nxt.gap == "":
                 self.take()
-                index = self.parse_expr(Context.CODE, 0, allow_convert)
+                index = self.parse_expr(Context.CODE, 0, allow_convert, False)
                 close = self.take()
                 if close.kind != "rbracket":
                     raise ParseIssue("expected ']'")
@@ -544,7 +560,7 @@ class Parser:
                 sub_context = Context.DATA if token.text == "'" else Context.TEMPLATE
                 operand = self.parse_primary(sub_context, False)
             else:
-                operand = self.parse_expr(Context.CODE, 0, True)
+                operand = self.parse_expr(Context.CODE, 0, True, False)
             return Node(
                 "prefix",
                 value=token.text,
@@ -771,7 +787,7 @@ class Parser:
             )
         if attach and self.peek().kind == "lbracket" and self.peek().gap == "":
             self.take()
-            index = self.parse_expr(Context.CODE, 0, True)
+            index = self.parse_expr(Context.CODE, 0, True, False)
             close = self.take()
             if close.kind != "rbracket":
                 raise ParseIssue("expected ']'")
@@ -789,7 +805,7 @@ class Parser:
         open_tok = self.take()
         if context in {Context.CODE, Context.UNKNOWN}:
             if self._has_toplevel_binary():
-                expr = self.parse_expr(Context.CODE, 0, allow_convert)
+                expr = self.parse_expr(Context.CODE, 0, allow_convert, False)
                 close = self.take()
                 if close.kind != "rparen":
                     raise ParseIssue("expected ')'")
@@ -810,7 +826,7 @@ class Parser:
             if head_tok.kind == "atom":
                 if self._attached_unary(head_tok) is not None:
                     self.i = head_index
-                    expr = self.parse_expr(Context.CODE, 0, allow_convert)
+                    expr = self.parse_expr(Context.CODE, 0, allow_convert, False)
                     close = self.take()
                     if close.kind != "rparen":
                         raise ParseIssue("expected ')'")
@@ -937,7 +953,7 @@ class Parser:
             if self.peek().kind == "comment":
                 items.append(self.comment_node())
             elif context == Context.CODE and allow_convert:
-                items.append(self.parse_expr(Context.CODE, 0, True))
+                items.append(self.parse_expr(Context.CODE, 0, True, False))
             else:
                 items.append(self.parse_data_item(context))
         close = self.take()
@@ -1025,7 +1041,7 @@ class Parser:
         if head == "cond":
             return self._parse_clauses(first_is_data=False)
         if head == "case":
-            args = [self.parse_expr(Context.CODE, 0, True)]
+            args = [self.parse_expr(Context.CODE, 0, True, True)]
             args.extend(self._parse_clauses(first_is_data=True))
             return args
         if head in {"let", "letseq", "letrec", "prog"}:
@@ -1103,7 +1119,7 @@ class Parser:
             if self.peek().kind == "comment":
                 items.append(self.comment_node())
             else:
-                items.append(self.parse_expr(context, 0, allow_convert))
+                items.append(self.parse_expr(context, 0, allow_convert, True))
         return items
 
     def _parse_data_items(self) -> list[Node]:
@@ -1137,7 +1153,7 @@ class Parser:
                     if self.peek().kind == "comment":
                         binding_items.append(self.comment_node())
                     else:
-                        binding_items.append(self.parse_expr(Context.CODE, 0, True))
+                        binding_items.append(self.parse_expr(Context.CODE, 0, True, True))
                 binding_close = self.take()
                 items.append(
                     Node(
@@ -1204,7 +1220,7 @@ class Parser:
                 clauses.append(self.comment_node())
                 continue
             if not self.at("lparen"):
-                clauses.append(self.parse_expr(Context.CODE, 0, True))
+                clauses.append(self.parse_expr(Context.CODE, 0, True, True))
                 continue
             open_tok = self.take()
             items: list[Node] = []
@@ -1224,14 +1240,14 @@ class Parser:
             if first_is_data:
                 items.append(self.parse_data_item(Context.DATA))
             else:
-                items.append(self.parse_expr(Context.CODE, 0, True))
+                items.append(self.parse_expr(Context.CODE, 0, True, True))
             while not self.at("rparen"):
                 if self.at_end():
                     raise ParseIssue("unterminated clause")
                 if self.peek().kind == "comment":
                     items.append(self.comment_node())
                 else:
-                    items.append(self.parse_expr(Context.CODE, 0, True))
+                    items.append(self.parse_expr(Context.CODE, 0, True, True))
             close = self.take()
             clauses.append(
                 Node(

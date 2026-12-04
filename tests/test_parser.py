@@ -36,6 +36,16 @@ def test_infix_and_grouped_expressions() -> None:
     assert canon("g_err->context()") == "(-> g_err (context))"
 
 
+def test_argument_list_keeps_leading_signed_operands() -> None:
+    assert canon("foo(a +b)") == "(foo a (+ b))"
+    assert canon("foo(2 -3)") == "(foo 2 (- 3))"
+    assert canon("foo(a - b)") == "(foo (- a b))"
+    assert canon("if(a <= b -c d)") == "(if (<= a b) (- c) d)"
+    assert canon('if(_Code(tok 1) == 45 -atof("inf") atof("inf"))') == (
+        '(if (== (_Code tok 1) 45) (- (atof "inf")) (atof "inf"))'
+    )
+
+
 def test_attached_operators_are_not_split_in_quoted_data() -> None:
     assert canon("'a&&b") == "(' a&&b)"
     assert canon("'a || b") == "(|| (' a) b)"

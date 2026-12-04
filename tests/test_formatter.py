@@ -22,6 +22,17 @@ from skfmt.config import load_config
         ("x = 1 + 2+3", "x = 1 + 2 + 3\n"),
         ("a +b", "a + b\n"),
         ("a+ b", "a + b\n"),
+        ("foo(a +b)", "foo(a +b)\n"),
+        ("foo(2 -3)", "foo(2 -3)\n"),
+        ("foo(a - 1)", "foo(a - 1)\n"),
+        (
+            "if(ang <= 0.0 -ang (2.0 * 3.14 - ang))",
+            "if(ang <= 0.0 -ang ((2.0 * 3.14) - ang))\n",
+        ),
+        (
+            'if(_Code(tok 1) == 45 -atof("inf") atof("inf"))',
+            'if(_Code(tok 1) == 45 -atof("inf") atof("inf"))\n',
+        ),
         ("a== b", "a == b\n"),
         ("a ==b", "a == b\n"),
         ("a+ -b", "a + -b\n"),
