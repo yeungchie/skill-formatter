@@ -29,6 +29,7 @@ def test_infix_and_grouped_expressions() -> None:
     assert canon("!(a && b)") == "(! (group (&& a b)))"
     assert canon("a&&b") == "(&& a b)"
     assert canon("a+b*c") == "(+ a (* b c))"
+    assert canon("a&&b&&c") == "(&& (&& a b) c)"
     assert canon("!(a&&b)") == "(! (group (&& a b)))"
     assert canon("a~>b") == "(~> a b)"
     assert canon("a -> b") == "(-> a b)"

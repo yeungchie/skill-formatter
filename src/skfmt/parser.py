@@ -284,7 +284,7 @@ class Parser:
     # -- expressions ---------------------------------------------------
     def parse_expr(self, context: str, min_prec: int = 0, allow_convert: bool = True) -> Node:
         blank_before = self.peek().blank_before
-        left = self.parse_primary(context, allow_convert)
+        left = self.parse_primary(context, allow_convert, min_prec)
 
         while True:
             token = self.peek()
@@ -390,7 +390,7 @@ class Parser:
         left.blank_before = blank_before
         return left
 
-    def parse_primary(self, context: str, allow_convert: bool) -> Node:
+    def parse_primary(self, context: str, allow_convert: bool, min_prec: int = 0) -> Node:
         token = self.peek()
         if token.kind == "comment":
             raise ParseIssue("comment in expression")
@@ -399,15 +399,15 @@ class Parser:
                 parts = self._assignment_parts(token)
                 if parts is not None:
                     self._replace_current_token(parts)
-                    return self.parse_expr(context, 0, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert)
                 trailing = self._trailing_infix_parts(token)
                 if trailing is not None:
                     self._replace_current_token(trailing)
-                    return self.parse_expr(context, 0, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert)
                 infix = self._infix_parts(token)
                 if infix is not None:
                     self._replace_current_token(infix)
-                    return self.parse_expr(context, 0, allow_convert)
+                    return self.parse_expr(context, min_prec, allow_convert)
                 split = self._attached_unary(token)
                 if split is not None:
                     op, rest = split
