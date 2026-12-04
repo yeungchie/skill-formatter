@@ -4,7 +4,7 @@ from .formatter import FormatResult, format_range, format_source
 from .identity import CONFIG_NAME, DIST_NAME, LANG_ENV, TOOL_NAME
 from .options import CATEGORIES, Options
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 
 __all__ = [
     "CATEGORIES",
