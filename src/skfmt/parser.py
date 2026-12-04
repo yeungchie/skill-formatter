@@ -33,11 +33,17 @@ class Context:
     UNKNOWN = "unknown"
 
 
-BITFIELD_ATOM = re.compile(r"^[^<>]+<\d+>$")
+BITFIELD_BODY = r"[^<>\s]+(?::[^<>\s]+)?"
+BITFIELD_ATOM = re.compile(rf"^[^<>]+<{BITFIELD_BODY}>$")
+BITFIELD_SUFFIX = re.compile(rf"^<{BITFIELD_BODY}>$")
 
 
 def _bitfield_atom(text: str) -> re.Match[str] | None:
     return BITFIELD_ATOM.match(text)
+
+
+def _bitfield_suffix(text: str) -> re.Match[str] | None:
+    return BITFIELD_SUFFIX.match(text)
 
 
 BINARY: dict[str, tuple[int, str]] = {
@@ -305,6 +311,21 @@ class Parser:
                     children=[left, index],
                     start=left.start,
                     end=close.end,
+                    line=left.line,
+                )
+                continue
+            if (
+                token.kind == "atom"
+                and token.gap == ""
+                and _bitfield_suffix(token.text) is not None
+            ):
+                self.take()
+                left = Node(
+                    "postfix",
+                    value=token.text,
+                    children=[left],
+                    start=left.start,
+                    end=token.end,
                     line=left.line,
                 )
                 continue
