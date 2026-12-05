@@ -359,22 +359,38 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
-def _expand_inputs(raw_paths: list[str], lang: str) -> tuple[list[Path], bool]:
+def _expand_inputs(
+    raw_paths: list[str], lang: str, patterns: tuple[str, ...]
+) -> tuple[list[Path], bool]:
     paths: list[Path] = []
+    seen: set[str] = set()
     failed = False
+
+    def add(path: Path) -> None:
+        try:
+            resolved = path.resolve()
+        except OSError:
+            resolved = Path(os.path.abspath(str(path)))
+        key = os.path.normcase(str(resolved))
+        if key in seen:
+            return
+        seen.add(key)
+        paths.append(path)
+
     for raw in raw_paths:
         path = Path(raw)
         if not path.is_dir():
-            paths.append(path)
+            add(path)
             continue
         found = sorted(
-            {*path.rglob("*.il"), *path.rglob("*.ils")},
+            {item for pattern in patterns for item in path.rglob(pattern)},
             key=lambda item: str(item),
         )
         if not found:
             print(f"{path}: {tr(lang, 'no_skill_files')}", file=sys.stderr)
             failed = True
-        paths.extend(found)
+        for item in found:
+            add(item)
     return paths, failed
 
 
@@ -520,17 +536,6 @@ def _main(arguments: list[str]) -> int:
     if args.lines and any(Path(raw).is_dir() for raw in args.paths):
         parser.error(tr(lang, "err_lines_one_file"))
 
-    scan_failed = False
-    paths: list[Path] = []
-    if not stdin_mode:
-        paths, scan_failed = _expand_inputs(args.paths, lang)
-        if not paths and scan_failed:
-            return 2
-        if args.lines and len(paths) != 1:
-            parser.error(tr(lang, "err_lines_one_file"))
-        if args.command == "format" and not write and len(paths) != 1:
-            parser.error(tr(lang, "err_multiple_need_action"))
-
     start = Path(args.stdin_path).parent if args.stdin_path else Path.cwd()
     try:
         options = load_config(args.config, start)
@@ -542,6 +547,17 @@ def _main(arguments: list[str]) -> int:
             print(tr(lang, "verbose_config").format(path=options.config_path), file=sys.stderr)
         else:
             print(tr(lang, "verbose_no_config"), file=sys.stderr)
+
+    scan_failed = False
+    paths: list[Path] = []
+    if not stdin_mode:
+        paths, scan_failed = _expand_inputs(args.paths, lang, options.file_patterns)
+        if not paths and scan_failed:
+            return 2
+        if args.lines and len(paths) != 1:
+            parser.error(tr(lang, "err_lines_one_file"))
+        if args.command == "format" and not write and len(paths) != 1:
+            parser.error(tr(lang, "err_multiple_need_action"))
 
     if stdin_mode:
         raw = _read_stdin()

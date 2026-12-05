@@ -33,6 +33,8 @@ DEFAULT_HANGING: tuple[str, ...] = (
     "quote",
 )
 
+DEFAULT_FILE_PATTERNS: tuple[str, ...] = ("*.il", "*.ils")
+
 UnknownPolicy = Literal["opaque", "error", "conservative"]
 CategoryValue = bool | str
 
@@ -100,6 +102,7 @@ class Options:
     in_scheme: Literal["flat", "indent"] = "flat"
     case_mode: Literal["align", "block"] = "align"
     hanging: tuple[str, ...] = DEFAULT_HANGING
+    file_patterns: tuple[str, ...] = DEFAULT_FILE_PATTERNS
     config_path: str | None = None
     warnings: list[str] = field(default_factory=list)
 
@@ -149,6 +152,7 @@ class Options:
             in_scheme=self.in_scheme,
             case_mode=self.case_mode,
             hanging=self.hanging,
+            file_patterns=self.file_patterns,
             config_path=self.config_path,
             warnings=warnings,
         )

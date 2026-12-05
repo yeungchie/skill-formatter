@@ -423,6 +423,7 @@ def test_config_template_is_loadable(tmp_path: Path) -> None:
     assert options.indent == 4
     assert options.base_indent is None
     assert options.unknown == "opaque"
+    assert options.file_patterns == ("*.il", "*.ils")
     assert options.config_path == str(target)
     assert set(options.categories) == set(CATEGORIES)
 
@@ -481,6 +482,8 @@ def test_config_get_uses_defaults(tmp_path: Path) -> None:
     assert width.stdout == "120\n"
     base = run_cli(["--en", "config", "get", "format.base_indent"], cwd=tmp_path)
     assert base.stdout == "unset\n"
+    patterns = run_cli(["--en", "config", "get", "format.file_patterns"], cwd=tmp_path)
+    assert patterns.stdout == '["*.il", "*.ils"]\n'
     wrapping = run_cli(["--en", "config", "get", "categories.wrapping"], cwd=tmp_path)
     assert wrapping.stdout == "true\n"
     hanging = run_cli(["--en", "config", "get", "rules.hanging"], cwd=tmp_path)
@@ -550,9 +553,15 @@ def test_config_set_boolean_and_list_values(tmp_path: Path) -> None:
         cwd=tmp_path,
     )
     assert hanging.returncode == 0
+    patterns = run_cli(
+        ["--en", "config", "set", "format.file_patterns", '["*.il", "*.ils", "*.skill"]'],
+        cwd=tmp_path,
+    )
+    assert patterns.returncode == 0
     options = load_config(target)
     assert "wrapping" not in options.categories
     assert options.hanging == ("let", "quote")
+    assert options.file_patterns == ("*.il", "*.ils", "*.skill")
 
 
 def test_config_set_category_numeric_and_string_values(tmp_path: Path) -> None:
@@ -637,6 +646,54 @@ def test_directory_input_expands_recursively(tmp_path: Path) -> None:
     assert str(second) in result.stdout
     assert "2 file(s) would be reformatted" in result.stdout
     assert "skip.txt" not in result.stdout
+
+
+def test_duplicate_inputs_are_processed_once_in_first_seen_order(tmp_path: Path) -> None:
+    first = tmp_path / "a.il"
+    second = tmp_path / "b.il"
+    first.write_text("a=1\n", encoding="utf-8")
+    second.write_text("b=2\n", encoding="utf-8")
+    result = run_cli(["--en", "check", str(second), str(first), str(second)])
+    assert result.returncode == 1
+    assert result.stdout.count(f"{first}: ") == 1
+    assert result.stdout.count(f"{second}: ") == 1
+    assert result.stdout.index(str(second)) < result.stdout.index(str(first))
+    assert "2 file(s) would be reformatted" in result.stdout
+
+
+def test_directory_member_and_relative_duplicates_are_deduplicated(tmp_path: Path) -> None:
+    path = tmp_path / "a.il"
+    path.write_text("a=1\n", encoding="utf-8")
+    result = run_cli(
+        ["--en", "check", str(tmp_path), str(path), "a.il"],
+        cwd=tmp_path,
+    )
+    assert result.returncode == 1
+    assert result.stdout.count(": would reformat") == 1
+    assert "1 file(s) would be reformatted" in result.stdout
+
+
+def test_file_patterns_control_directory_scan(tmp_path: Path) -> None:
+    (tmp_path / "skfmt.toml").write_text(
+        '[format]\nfile_patterns = ["*.skill"]\n', encoding="utf-8"
+    )
+    skill_file = tmp_path / "a.skill"
+    il_file = tmp_path / "b.il"
+    skill_file.write_text("a=1\n", encoding="utf-8")
+    il_file.write_text("b=2\n", encoding="utf-8")
+    result = run_cli(["--en", "check", str(tmp_path)], cwd=tmp_path)
+    assert result.returncode == 1
+    assert str(skill_file) in result.stdout
+    assert str(il_file) not in result.stdout
+
+
+def test_config_rejects_invalid_file_patterns(tmp_path: Path) -> None:
+    target = tmp_path / "skfmt.toml"
+    target.write_text("", encoding="utf-8")
+    for value in ("[]", '["../outside.il"]', "[1]"):
+        result = run_cli(["--en", "config", "set", "format.file_patterns", value], cwd=tmp_path)
+        assert result.returncode == 2, value
+        assert target.read_text(encoding="utf-8") == ""
 
 
 def test_check_reports_clean_result(tmp_path: Path) -> None:

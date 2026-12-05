@@ -78,7 +78,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 | 选项 | 说明 |
 | --- | --- |
-| `PATH` | 文件、目录或 `-`（stdin）；目录递归展开为 `*.il` / `*.ils` |
+| `PATH` | 文件、目录或 `-`（stdin）；目录递归展开为 `*.il` / `*.ils`；重复路径按解析后的绝对路径去重，保留首次出现的写法与顺序 |
 | `-w, --write` | 仅 `format`：原子写入；失败不写任何字节 |
 | `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整时保持原样 |
 | `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 120 |
@@ -152,6 +152,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 width = 120
 indent = 4
 base_indent = 0
+file_patterns = ["*.il", "*.ils"]   # 目录输入时递归匹配的文件名
 
 [categories]
 eol = true
@@ -182,6 +183,8 @@ hanging = ["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", "when
 
 `rules.inScheme` 同时作用于 `inScheme` 与 `inSkill`。
 
+`format.file_patterns` 控制目录输入时递归匹配哪些文件（glob 模式，默认 `["*.il", "*.ils"]`）；重复路径会按解析后的绝对路径去重。
+
 配置命令：
 
 ```sh
@@ -194,7 +197,7 @@ skfmt config set format.base_indent unset   # 删除该键，恢复默认行为
 skfmt config trace                          # 查看生效文件
 ```
 
-键名使用点号形式：`format.width`、`format.indent`、`format.base_indent`、`categories.<名称>`、`safety.unknown`、`rules.inScheme`、`rules.case`、`rules.hanging`。
+键名使用点号形式：`format.width`、`format.indent`、`format.base_indent`、`format.file_patterns`、`categories.<名称>`、`safety.unknown`、`rules.inScheme`、`rules.case`、`rules.hanging`。
 
 `template` 只打印到 stdout，不写文件；`set` 才会写入文件。`get` / `set` / `trace` 可用 `--config PATH` 指定目标（写在子命令之后），写入前会重新解析校验，非法值不会落盘。模板注释语言随 `--zh` / `--en` 选择。
 

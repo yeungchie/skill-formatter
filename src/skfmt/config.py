@@ -11,6 +11,7 @@ from .identity import CONFIG_NAME, TOOL_NAME
 from .options import (
     CATEGORIES,
     CATEGORY_SPECS,
+    DEFAULT_FILE_PATTERNS,
     DEFAULT_HANGING,
     Options,
     validate_category_value,
@@ -39,6 +40,12 @@ def _build_keys() -> dict[str, KeySpec]:
         "format.width": KeySpec("format", "width", "int", 120, minimum=20),
         "format.indent": KeySpec("format", "indent", "int", 4, minimum=1),
         "format.base_indent": KeySpec("format", "base_indent", "int", None, minimum=0),
+        "format.file_patterns": KeySpec(
+            "format",
+            "file_patterns",
+            "list-str",
+            DEFAULT_FILE_PATTERNS,
+        ),
         "safety.unknown": KeySpec(
             "safety",
             "unknown",
@@ -82,6 +89,8 @@ def config_option_value(options: Options, key: str) -> Any:
         return options.indent
     if key == "format.base_indent":
         return options.base_indent
+    if key == "format.file_patterns":
+        return list(options.file_patterns)
     if key == "safety.unknown":
         return options.unknown
     if key == "rules.inScheme":
@@ -260,6 +269,9 @@ indent = 4
 # start at column 0 and stdin without --lines reuses the input indentation.
 # base_indent = 0
 
+# Glob patterns matched recursively when a directory is passed as input.
+file_patterns = @FILE_PATTERNS@
+
 [categories]
 # Enable or disable individual formatting categories.
 # Each category accepts true/false/1/0; categories that define string modes
@@ -325,6 +337,9 @@ indent = 4
 # stdin 且未使用 --lines 时沿用输入中的整体缩进。
 # base_indent = 0
 
+# 目录输入时递归匹配的文件名 glob 模式。
+file_patterns = @FILE_PATTERNS@
+
 [categories]
 # 分别开启或关闭各格式化分类。
 # 每个分类接受 true/false/1/0；定义了字符串模式的分类还接受文档列出的模式名。
@@ -370,10 +385,12 @@ def render_template(lang: str) -> str:
     """Return a complete, loadable configuration template."""
     text = _TEMPLATE_ZH if lang.lower().startswith("zh") else _TEMPLATE_EN
     hanging = format_config_value(DEFAULT_HANGING, CONFIG_KEYS["rules.hanging"])
+    file_patterns = format_config_value(DEFAULT_FILE_PATTERNS, CONFIG_KEYS["format.file_patterns"])
     return (
         text.replace("@TOOL@", TOOL_NAME)
         .replace("@CONFIG@", CONFIG_NAME)
         .replace("@HANGING@", hanging)
+        .replace("@FILE_PATTERNS@", file_patterns)
     )
 
 
@@ -414,7 +431,7 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
     cats = data.get("categories", {})
     safety = data.get("safety", {})
     rules = data.get("rules", {})
-    _expect_keys(fmt, {"width", "indent", "base_indent"}, "format")
+    _expect_keys(fmt, {"width", "indent", "base_indent", "file_patterns"}, "format")
     _expect_keys(cats, set(CATEGORIES), "categories")
     _expect_keys(safety, {"unknown"}, "safety")
     _expect_keys(rules, {"inScheme", "case", "hanging"}, "rules")
@@ -422,12 +439,23 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
     width = fmt.get("width", 120)
     indent = fmt.get("indent", 4)
     base_indent = fmt.get("base_indent")
+    file_patterns = fmt.get("file_patterns", list(DEFAULT_FILE_PATTERNS))
     if not isinstance(width, int) or width < 20:
         raise ConfigError("format.width must be an integer >= 20")
     if not isinstance(indent, int) or indent < 1:
         raise ConfigError("format.indent must be a positive integer")
     if base_indent is not None and (not isinstance(base_indent, int) or base_indent < 0):
         raise ConfigError("format.base_indent must be a non-negative integer")
+    if (
+        not isinstance(file_patterns, list)
+        or not file_patterns
+        or any(not isinstance(item, str) or not item.strip() for item in file_patterns)
+    ):
+        raise ConfigError("format.file_patterns must be a non-empty list of glob patterns")
+    for pattern in file_patterns:
+        if Path(pattern).is_absolute() or ".." in Path(pattern).parts:
+            raise ConfigError("format.file_patterns entries must be relative glob patterns")
+    file_patterns = [pattern.strip() for pattern in file_patterns]
 
     enabled = {name: CATEGORY_SPECS[name].default for name in CATEGORIES}
     for key, value in cats.items():
@@ -462,5 +490,6 @@ def _options_from_data(data: dict[str, Any], config_path: Path | None) -> Option
         in_scheme=in_scheme,
         case_mode=case_mode,
         hanging=tuple(hanging),
+        file_patterns=tuple(file_patterns),
         config_path=str(config_path) if config_path is not None else None,
     )
