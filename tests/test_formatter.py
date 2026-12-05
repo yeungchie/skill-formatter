@@ -561,6 +561,27 @@ def test_tight_brackets_is_configurable() -> None:
     )
 
 
+def test_spaced_bitfield_suffix_is_attached() -> None:
+    assert format_source("x <3>").text == "x<3>\n"
+    assert format_source("x   <7:4> = 0b1010").text == "x<7:4> = 0b1010\n"
+    assert format_source("(x + 4) <4:3>").text == "(x + 4)<4:3>\n"
+    assert format_source("arr[i] <7:4>").text == "arr[i]<7:4>\n"
+    assert format_source("x <3>\nx < 3>\n").text == "x<3>\nx < 3>\n"
+
+
+def test_invalid_bitfield_spacing_is_left_unchanged() -> None:
+    for source in ("x < 3>\n", "x< 3 : 0 >\n", "x<3 :0>\n", "x<3: 0>\n", "x< 3:0>\n"):
+        result = format_source(source)
+        assert result.text == source
+        assert result.opaque_spans
+
+
+def test_broken_syntax_is_left_unchanged() -> None:
+    for source in ('"unterminated\n', "foo(\n", "foo)\n"):
+        result = format_source(source)
+        assert result.text == source
+
+
 def test_foreach_keeps_head_when_it_fits() -> None:
     source = "foreach(mapcar x list(1 2 3) long_long_command)"
     assert format_source(source, Options(width=40)).text == (

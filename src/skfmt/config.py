@@ -303,7 +303,7 @@ end-marker = true
 [safety]
 # What to do with a top-level form that uses reader syntax the parser does
 # not understand:
-#   "opaque"       keep that form byte-for-byte and print a warning (default)
+#   "opaque"       keep that form byte-for-byte, silently (default; use -v for diagnostics)
 #   "error"        stop with exit status 2 (same as --strict)
 #   "conservative" use whitespace-only layout for the whole input
 #                  (selections keep affected forms unchanged)
@@ -368,7 +368,7 @@ end-marker = true
 
 [safety]
 # 顶层 form 使用解析器无法识别的读取器语法时如何处理：
-#   "opaque"       整个 form 按原字节保留并输出警告（默认）
+#   "opaque"       整个 form 按原字节保留，默认静默（-v 显示诊断）
 #   "error"        以状态码 2 停止（等同于 --strict）
 #   "conservative" 对整份输入使用保守的空白布局；选区中受影响片段保持原样
 unknown = "opaque"

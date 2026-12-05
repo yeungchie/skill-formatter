@@ -61,8 +61,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "Use conservative layout for unsupported syntax; selected fragments keep "
             "affected forms unchanged."
         ),
-        "quiet": "Do not print unsupported-syntax warnings.",
-        "verbose": "Print config source and per-input status to stderr.",
+        "quiet": "Accepted for compatibility; warnings are silent by default.",
+        "verbose": "Print config source, per-input status and warnings to stderr.",
         "config_template": "print a commented {config} template",
         "config_get": "print the effective value of KEY",
         "config_set": "write KEY VALUE to the active config file; VALUE may be 'unset'",
@@ -144,8 +144,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "config_file": "要读取或写入的配置文件。",
         "strict": "把未确认或歧义语法警告视为错误。",
         "best_effort": "未确认语法使用保守空白布局；选区中受影响片段保持原样。",
-        "quiet": "不输出未支持语法警告。",
-        "verbose": "向 stderr 输出配置来源与每个输入的状态。",
+        "quiet": "兼容保留；默认已静默，不输出警告。",
+        "verbose": "向 stderr 输出配置来源、每个输入状态与警告。",
         "config_template": "打印带注释的 {config} 模板",
         "config_get": "打印 KEY 的生效值",
         "config_set": "把 KEY VALUE 写入当前配置文件；VALUE 可为 'unset'",

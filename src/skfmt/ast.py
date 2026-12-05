@@ -51,7 +51,9 @@ class Node:
                 f"({self.value} {self.children[0].canonical(keep_groups)} "
                 f"{self.children[1].canonical(keep_groups)})"
             )
-        if self.kind == "postfix" and self.value in {"++", "--"}:
+        if self.kind == "postfix" and (
+            self.value in {"++", "--"} or (self.value.startswith("<") and self.value.endswith(">"))
+        ):
             return f"{self.children[0].canonical(keep_groups)}{self.value}"
         if self.kind in {"unary", "postfix"}:
             return f"({self.value} {self.children[0].canonical(keep_groups)})"

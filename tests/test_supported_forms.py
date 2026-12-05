@@ -63,6 +63,7 @@ FORMS = {
     ),
     "space-separated-forms": ("foo (a)", "foo\na()\n"),
     "non-callable-head": ("( 1  2 )", "(1 2)\n"),
+    "spaced-bitfield": ("x <3>", "x<3>\n"),
     "let": ("let((len i)\nlen = 1\n)", "let((len i)\n    len = 1\n)\n"),
     "errset": ("errset(\n(foo a)\nnil\n)", "errset(foo(a) nil)\n"),
     "if-then-else": (

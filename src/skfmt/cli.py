@@ -574,7 +574,8 @@ def _main(arguments: list[str]) -> int:
             if args.command == "format":
                 sys.stdout.buffer.write(raw)
             return 2
-        _print_warnings("stdin", result.warnings, args.quiet, lang)
+        if args.verbose:
+            _print_warnings("stdin", result.warnings, args.quiet, lang)
         if args.command == "diff":
             diff = _diff("stdin", text, result.text)
             _print_verbose(args, "stdin", result.text != text, lang)
@@ -609,7 +610,8 @@ def _main(arguments: list[str]) -> int:
             print(f"{path}: {exc}", file=sys.stderr)
             failures = 1
             continue
-        _print_warnings(str(path), result.warnings, args.quiet, lang)
+        if args.verbose:
+            _print_warnings(str(path), result.warnings, args.quiet, lang)
         changed_now = result.text != text
         if args.command == "format" and not write:
             sys.stdout.write(result.text)

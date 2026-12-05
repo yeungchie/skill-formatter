@@ -3,7 +3,7 @@
 `skfmt` 的格式化行为按分类（CATS）组织，默认全部开启。命令行用 `--cats NAME[:VALUE]` 指定，配置文件用 `[categories]` 下的同名键；值可以是布尔值、`1`/`0` 或字符串。
 
 - `--cats` 只开启列出的分类；如果列表包含 `wrapping`，会自动补齐 `indent`、`spacing`、`comments`；如果包含 `comments`，会自动补齐 `indent`；如果包含 `precedence-parens`，会自动补齐 `wrapping` 及其依赖。
-- 配置文件关闭某个分类时不会自动补依赖：关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，关闭 `spacing` 或 `comments` 会关闭 `wrapping`，并输出警告。
+- 配置文件关闭某个分类时不会自动补依赖：关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，关闭 `spacing` 或 `comments` 会关闭 `wrapping`；诊断可用 `-v` 查看。
 - `VALUE` 省略或为空等于 `true`；`true`/`false`/`1`/`0` 大小写不敏感。当前所有分类都是布尔型，其他字符串会报错。
 
 命令行与配置等价：
@@ -200,7 +200,7 @@ bar(1)
 )
 ```
 
-关闭 `indent` 会同时关闭 `comments` 与 `wrapping`，并输出警告。
+关闭 `indent` 会同时关闭 `comments` 与 `wrapping`；诊断可用 `-v` 查看。
 
 ## spacing
 
@@ -224,7 +224,7 @@ x = 1  ; note
 x=1 ;note
 ```
 
-关闭 `spacing` 会同时关闭 `wrapping`，并输出警告。
+关闭 `spacing` 会同时关闭 `wrapping`；诊断可用 `-v` 查看。
 
 ## tight-brackets
 
@@ -360,7 +360,7 @@ procedure(f()
 )
 ```
 
-注释保持原缩进；关闭 `comments` 会同时关闭 `wrapping`，并输出警告。
+注释保持原缩进；关闭 `comments` 会同时关闭 `wrapping`；诊断可用 `-v` 查看。
 
 ## end-marker
 

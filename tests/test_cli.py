@@ -71,7 +71,11 @@ def test_best_effort_uses_conservative_layout() -> None:
 def test_missing_required_category_disables_wrapping(tmp_path: Path) -> None:
     config = tmp_path / "skfmt.toml"
     config.write_text("[categories]\nspacing = false\n", encoding="utf-8")
-    result = run_cli(["format", "--config", str(config)], "a=1\n", env_extra={"SKFMT_LANG": "en"})
+    result = run_cli(
+        ["format", "--config", str(config), "-v"],
+        "a=1\n",
+        env_extra={"SKFMT_LANG": "en"},
+    )
     assert result.returncode == 0
     assert result.stdout == "a=1\n"
     assert "wrapping disabled" in result.stderr
@@ -158,6 +162,15 @@ def test_format_prints_file_with_end_marker(tmp_path: Path) -> None:
     result = run_cli(["format", str(path)])
     assert result.returncode == 0
     assert result.stdout == "foo(1 2)\n\n\n; END\n"
+
+
+def test_broken_file_is_left_unchanged(tmp_path: Path) -> None:
+    path = tmp_path / "x.il"
+    source = "foo(\n"
+    path.write_text(source, encoding="utf-8")
+    result = run_cli(["format", "-w", str(path)])
+    assert result.returncode == 0
+    assert path.read_text(encoding="utf-8") == source
 
 
 def test_format_rejects_multiple_stdout_inputs(tmp_path: Path) -> None:
@@ -324,11 +337,15 @@ def test_cats_rejects_invalid_value() -> None:
     assert "category eol does not accept value other" in result.stderr
 
 
-def test_quiet_suppresses_warnings() -> None:
+def test_warnings_are_silent_by_default() -> None:
     source = "(+ a b)\n"
-    loud = run_cli(["--en", "format"], source)
-    assert loud.returncode == 0
-    assert "warning" in loud.stderr
+    default = run_cli(["--en", "format"], source)
+    assert default.returncode == 0
+    assert default.stdout == source
+    assert default.stderr == ""
+    verbose = run_cli(["--en", "format", "-v"], source)
+    assert verbose.returncode == 0
+    assert "warning" in verbose.stderr
     quiet = run_cli(["--en", "format", "--quiet"], source)
     assert quiet.returncode == 0
     assert quiet.stdout == source

@@ -88,8 +88,8 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `--cats NAME[:VALUE] ...` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
 | `--strict` | 未确认或歧义语法警告视为错误 |
 | `--best-effort` | 未确认语法使用保守空白布局；选区中受影响片段保持原样 |
-| `-q, --quiet` | 不输出未确认语法警告 |
-| `-v, --verbose` | 向 stderr 输出配置来源与每个输入的状态 |
+| `-q, --quiet` | 兼容保留；默认已静默，不输出警告 |
+| `-v, --verbose` | 向 stderr 输出配置来源、每个输入状态与警告 |
 | `--zh` / `--en` | 强制中文 / 英文帮助与诊断；两者互斥 |
 
 `--strict` 与 `--best-effort` 互斥；`-q` 与 `-v` 互斥。
@@ -130,21 +130,21 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `align-assignments` | 顶层连续且无空行的赋值语句对齐 `=` 与行尾注释 |
 | `wrapping` | 结构重排与折行 |
 | `comments` | 独立注释重排缩进 |
-| `end-marker` | 整文件格式化时，文件末尾没有 `; END` 则补上 |
+| `end-marker` | 整文件格式化时，文件末尾没有 `; END` 则补上；含 opaque form 时不补 |
 
 `--cats` 每项写作 `NAME[:VALUE]`：`VALUE` 接受 `true` / `false` / `1` / `0`（大小写不敏感），省略或空值等于 `true`。当前分类都是布尔型；其他字符串会在分类校验时报错。只启用列出的分类，未列出的分类关闭。
 
 每个分类开启/关闭后的具体差异与前后示例见 [docs/categories.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/categories.md)。
 
-不含 `wrapping` 的分类组合（例如 `--cats eol blank-lines indent spacing tight-brackets align-assignments comments`）进入保守模式：保留原换行位置，只做缩进、空白、注释、空行与行尾归一。`precedence-parens` 需要 `wrapping`；`--cats` 选定它时会自动补齐 `wrapping` 及其依赖。关闭 `indent`、`spacing` 或 `comments` 也会关闭 `wrapping`，并输出警告。
+不含 `wrapping` 的分类组合（例如 `--cats eol blank-lines indent spacing tight-brackets align-assignments comments`）进入保守模式：保留原换行位置，只做缩进、空白、注释、空行与行尾归一。`precedence-parens` 需要 `wrapping`；`--cats` 选定它时会自动补齐 `wrapping` 及其依赖。关闭 `indent`、`spacing` 或 `comments` 也会关闭 `wrapping`（`-v` 可查看诊断）。
 
-`end-marker` 只作用于整文件格式化：通过文件/目录参数或 `--stdin-path` 输入的文本会检查并补 `; END`；`--lines` 选区与纯 stdin 片段不会补，避免在 `:'<,'>!skfmt` 等过滤场景中把标记插进选区末尾。
+`end-marker` 只作用于整文件格式化：通过文件/目录参数或 `--stdin-path` 输入的文本会检查并补 `; END`；存在未确认或非法 form 时不补，避免改动本来就不完整的文件。`--lines` 选区与纯 stdin 片段不会补，避免在 `:'<,'>!skfmt` 等过滤场景中把标记插进选区末尾。
 
 `--cats` 会连续读取后面的分类表达式；文件或目录路径请放在它前面，或用 `--cats=...` / `--` 结束分类列表。
 
 `--lines` 需要结构重排，因此与关闭 `wrapping` 的组合会直接报错，不会静默忽略。
 
-`safety.unknown = "conservative"` 在 `--lines` 选区格式化中逐片段生效：片段含未确认语法时按 `opaque` 处理，该顶层 form 原样保留，其余可识别部分继续格式化，并输出警告。
+`safety.unknown = "conservative"` 在 `--lines` 选区格式化中逐片段生效：片段含未确认语法时按 `opaque` 处理，该顶层 form 原样保留，其余可识别部分继续格式化；默认静默，`-v` 会显示诊断。
 
 顶层语句之间默认保留两个空行；相邻且格式化后都只占一行的语句，如果源中原本紧贴，则保持紧邻，不插入空行。源中已有空行时仍保留两个空行；连续赋值语句成组保持相邻，但赋值语句组与非赋值语句组之间固定保留两个空行。注释组前保留空行，注释与下方语句的间距按源中是否有空行决定。选区片段不套用该规则。
 
@@ -303,7 +303,7 @@ vim -Nu NONE -c 'helptags ~/.vim/doc' -c 'q'
 - 带括号的方法调用统一输出 `->`；不带括号的 `obj~>field` 属性引用保持原样。
 - 只调整空白、缩进与 C/S 调用括号位置，并把带括号的 `~>` 调用归一为 `->`、给 `ycTry` 多语句处理器补 `{}`；不把 `if` 改 `when`、不把 `strcat` 改 `lsprintf`。
 - 写入前重新解析输出，比较规范化 AST 与注释；不一致立即退出且不写文件。
-- 未确认读取器语法（运算符头列表、块注释、竖线符号、未知 `#` 前缀等）：默认 `opaque` 下含它的顶层 form 原样保留；`conservative` 下整份输入改用保守空白布局。非符号头列表按数据列表排版；`foo (a)` 按 SKILL 语义视为两个 form。
+- 未确认读取器语法（运算符头列表、块注释、竖线符号、未知 `#` 前缀等）：默认 `opaque` 下含它的顶层 form 原样保留；若同一行还有其它内容，整行一起保留，避免拆坏上下文。`conservative` 下整份输入改用保守空白布局。非符号头列表按数据列表排版；`foo (a)` 按 SKILL 语义视为两个 form。
 
 ## 许可证
 

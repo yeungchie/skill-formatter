@@ -55,7 +55,7 @@ def test_argument_list_keeps_leading_signed_operands() -> None:
 def test_bitfield_forms_are_preserved() -> None:
     assert canon("x<7:4>") == "x<7:4>"
     assert canon("x<7:4> = 0b1010") == "(= x<7:4> 0b1010)"
-    assert canon("(x + 4)<4:3>") == "(<4:3> (group (+ x 4)))"
+    assert canon("(x + 4)<4:3>") == "(group (+ x 4))<4:3>"
 
 
 def test_attached_operators_are_not_split_in_quoted_data() -> None:

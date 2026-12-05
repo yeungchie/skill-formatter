@@ -66,6 +66,11 @@ def test_range_leaves_incomplete_fragment_unchanged() -> None:
     assert any("unchanged" in warning for warning in result.warnings)
 
 
+def test_range_leaves_unlexable_input_unchanged() -> None:
+    source = '"unterminated\n'
+    assert format_range(source, [(1, 1)]).text == source
+
+
 def test_range_leaves_context_sensitive_fragment_unchanged() -> None:
     source = 'cond(\n    (pcreMatchp("^true" t_name) "True")\n)\n'
     result = format_range(source, [(2, 2)])

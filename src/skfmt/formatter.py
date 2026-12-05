@@ -1383,7 +1383,9 @@ def _canonical_node(node: Node, keep_groups: bool = True, flatten_braces: bool =
         return f"({node.value} {args})" if args else f"({node.value})"
     if node.kind == "seq":
         return f"({args})"
-    if node.kind == "postfix" and node.value in {"++", "--"}:
+    if node.kind == "postfix" and (
+        node.value in {"++", "--"} or (node.value.startswith("<") and node.value.endswith(">"))
+    ):
         return f"{_canonical_node(node.children[0], keep_groups)}{node.value}"
     if node.kind in {"binary", "assign", "unary", "postfix"}:
         return f"({node.value} {args})"
@@ -1543,13 +1545,15 @@ def format_source(
     try:
         lexed, root, parse_warnings, opaque = _parse(text)
     except (LexError, ParseIssue) as exc:
-        raise FormatError(str(exc)) from exc
+        if opts.unknown == "error":
+            raise FormatError(str(exc)) from exc
+        return FormatResult(text, False, list(opts.warnings) + [str(exc)], [])
     if opts.unknown == "error" and parse_warnings:
         raise FormatError(parse_warnings[0])
     warnings = list(opts.warnings) + parse_warnings
 
     def result(value: str) -> FormatResult:
-        if end_marker and opts.enabled("end-marker"):
+        if end_marker and opts.enabled("end-marker") and not opaque:
             eol = "\n" if opts.enabled("eol") else lexed.eol
             value = _ensure_end_marker(value, eol)
         return FormatResult(value, value != text, warnings, opaque)
@@ -1674,7 +1678,12 @@ def format_range(
     opts = (options or Options()).normalized()
     if not opts.enabled("wrapping"):
         raise FormatError("range formatting requires wrapping")
-    _, root, parse_warnings, opaque = _parse(text)
+    try:
+        _, root, parse_warnings, opaque = _parse(text)
+    except (LexError, ParseIssue) as exc:
+        if opts.unknown == "error":
+            raise FormatError(str(exc)) from exc
+        return FormatResult(text, False, list(opts.warnings) + [str(exc)], [])
     if opts.unknown == "error" and parse_warnings:
         raise FormatError(parse_warnings[0])
     warnings = list(opts.warnings) + parse_warnings

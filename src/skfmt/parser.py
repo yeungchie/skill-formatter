@@ -200,6 +200,15 @@ class Parser:
                     node.meta["same_line"] = True
                 same_line_next = False
                 nxt = self.peek()
+                if (
+                    not self.at_end()
+                    and nxt.kind != "comment"
+                    and nxt.line == self.tokens[self.i - 1].line
+                    and self._invalid_trailing(nxt)
+                ):
+                    items.append(node)
+                    self._preserve_line(items, "unexpected trailing token")
+                    continue
                 if not self.at_end() and nxt.kind != "comment":
                     prev = self.tokens[self.i - 1]
                     same_line_next = nxt.line == prev.line
@@ -207,6 +216,14 @@ class Parser:
             except ParseIssue as exc:
                 self.i = start
                 end = self.scan_form_end(start)
+                first = self.tokens[start]
+                last = self.tokens[max(start, end - 1)]
+                if last.kind == "eof":
+                    last = self.tokens[max(start, end - 2)]
+                if last.line == first.line:
+                    self._preserve_line(items, str(exc))
+                    same_line_next = False
+                    continue
                 node = self.opaque_node(start, end, str(exc))
                 if same_line_next:
                     node.meta["same_line"] = True
@@ -219,6 +236,53 @@ class Parser:
                     if nxt.kind not in {"eof", "comment"} and nxt.line == prev.line:
                         same_line_next = True
         return ParseResult(sequence(items), self.warnings, self.opaque_spans)
+
+    def _invalid_trailing(self, token: Token) -> bool:
+        if token.kind in {"rparen", "rbracket", "rbrace"}:
+            return True
+        if token.kind != "atom":
+            return False
+        if _bitfield_suffix(token.text) is not None or token.text.startswith(("->", "~>")):
+            return True
+        if token.text in BINARY and token.text not in {"++", "--"}:
+            return token.text not in {"->", "~>"}
+        return (
+            ("<" in token.text or ">" in token.text)
+            and _bitfield_atom(token.text) is None
+            and _bitfield_suffix(token.text) is None
+            and (token.text[0] in "<>:=&|*/+-%~.!" or token.text[-1] in "<>:=&|*/+-%~.!")
+        )
+
+    def _preserve_line(self, items: list[Node], reason: str) -> None:
+        token = self.peek()
+        line_end = self.source.find("\n", token.start)
+        if line_end < 0:
+            line_end = len(self.source)
+        line_start = self.source.rfind("\n", 0, token.start) + 1
+        value_start = token.start
+        blank_before = token.blank_before
+        while items and items[-1].end > line_start:
+            previous = items.pop()
+            line_start = previous.start
+            value_start = min(value_start, previous.start)
+            blank_before = previous.blank_before
+        if value_start >= line_end:
+            return
+        line = self.source.count("\n", 0, value_start) + 1
+        self.warnings.append(f"line {line}: {reason}; left top-level form unchanged")
+        self.opaque_spans.append((value_start, line_end))
+        items.append(
+            Node(
+                "opaque",
+                value=self.source[value_start:line_end],
+                start=value_start,
+                end=line_end,
+                line=line,
+                blank_before=blank_before,
+            )
+        )
+        while not self.at_end() and self.peek().start < line_end:
+            self.take()
 
     def scan_form_end(self, start: int) -> int:
         start_token = self.tokens[start]
@@ -316,7 +380,7 @@ class Parser:
                 continue
             if (
                 token.kind == "atom"
-                and token.gap == ""
+                and token.newlines == 0
                 and _bitfield_suffix(token.text) is not None
             ):
                 self.take()
@@ -716,6 +780,7 @@ class Parser:
             or "--" in text
             or text.endswith(("->", "~>"))
             or _bitfield_atom(text) is not None
+            or _bitfield_suffix(text) is not None
         ):
             return None
         for op in ATTACHED_INFIX:
