@@ -114,6 +114,28 @@ def test_hanging_controls_head_line() -> None:
     )
 
 
+def test_option_pairs_stay_together_and_align() -> None:
+    assert format_source("foo(1111 2222 3333 ?a 444)", Options(width=20)).text == (
+        "foo(\n    1111\n    2222\n    3333\n    ?a 444\n)\n"
+    )
+    assert format_source("foo(1111 2222 3333 ?a 1 ?bb 2)", Options(width=20)).text == (
+        "foo(\n    1111\n    2222\n    3333\n    ?a  1\n    ?bb 2\n)\n"
+    )
+    assert format_source("foo(1 2 ?a let((b) b = 333 bar(b) b))", Options(width=20)).text == (
+        "foo(\n    1\n    2\n    ?a let((b)\n        b = 333\n        bar(b)\n        b\n    )\n)\n"
+    )
+
+
+def test_nested_in_scheme_single_statement_stays_inline() -> None:
+    assert format_source("foo(inScheme(short_command))").text == ("foo(inScheme(short_command))\n")
+    assert format_source("foo(inSkill(short_command))").text == ("foo(inSkill(short_command))\n")
+    assert format_source("inScheme(short_command)").text == "inScheme(\nshort_command\n)\n"
+    assert format_source("inSkill(short_command)").text == "inSkill(\nshort_command\n)\n"
+    assert format_source("inScheme(\nfoo(1 2 3)\n)\ninScheme(\nbar(4)\n)").text == (
+        "inScheme(\nfoo(1 2 3)\n)\n\n\ninScheme(\nbar(4)\n)\n"
+    )
+
+
 def test_wide_binary_chain_breaks_each_operator() -> None:
     source = "when(" + " && ".join(["123"] * 8) + "\n    t\n)\n"
     expected = (

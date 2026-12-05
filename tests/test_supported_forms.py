@@ -31,6 +31,10 @@ FORMS = {
         '    (t "other")\n'
         ")\n",
     ),
+    "inScheme-inline": ("foo(inScheme(short_command))", "foo(inScheme(short_command))\n"),
+    "inSkill-inline": ("foo(inSkill(short_command))", "foo(inSkill(short_command))\n"),
+    "inScheme-block": ("inScheme(short_command)", "inScheme(\nshort_command\n)\n"),
+    "inSkill-block": ("inSkill(short_command)", "inSkill(\nshort_command\n)\n"),
     "let": ("let((len i)\nlen = 1\n)", "let((len i)\n    len = 1\n)\n"),
     "errset": ("errset(\n(foo a)\nnil\n)", "errset(foo(a) nil)\n"),
     "if-then-else": (

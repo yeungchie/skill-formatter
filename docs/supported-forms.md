@@ -74,6 +74,41 @@ foo1(
 
 不会拆成 `foo1(foo2(` 开头的形状。
 
+`?key value` 选项对视为一个整体，键与值留在同一行；同一调用里所有选项值都保持单行时，值列按最长键对齐：
+
+```lisp
+foo(1 2 ?a 333 ?bb 444)
+```
+
+```lisp
+foo(
+    1
+    2
+    ?a  333
+    ?bb 444
+)
+```
+
+选项对超宽且值是 `let`、`cond` 这类多行语句时，优先让值紧跟在键后拆行，而不是把键与值分列两行：
+
+```lisp
+foo(1 2 ?a let((b) b = 333 bar(b) b))
+```
+
+```lisp
+foo(
+    1
+    2
+    ?a let((b)
+        b = 333
+        bar(b)
+        b
+    )
+)
+```
+
+有任一选项值拆行后，该调用不再做值列对齐。选项对本身放不下、值也不是多行语句时，键与值分列两行。
+
 括号内侧默认紧贴，写 `foo(a b c)`。关闭 `tight-brackets` 分类后改为 `foo( a b c )`；该选项同时作用于花括号 `{x y}` / `{ x y }` 与方括号 `[1 2]` / `[ 1 2 ]`。
 
 ### S 风格调用
@@ -430,7 +465,7 @@ _AssertError(lambda(() tab->row(2) t) "table: row beyond end errors")
 _AssertError(lambda(() tab->row(2) t) "table: row beyond end errors")
 ```
 
-### `inScheme`
+### `inScheme` / `inSkill`
 
 ```lisp
 inScheme(
@@ -447,7 +482,19 @@ defmethod(x (self(A))  ; -> t
 )
 ```
 
-`inScheme` 体默认与 `inScheme` 同列（0 缩进）；配置 `rules.inScheme = "indent"` 可改为缩进 4 格。
+作为顶层语句时，体内语句逐条拆行。作为非顶层调用的参数、且体内只有一条语句并能单行放下时，与普通调用一样保持单行：
+
+```lisp
+foo(inScheme(short_command))
+foo(inSkill(short_command))
+```
+
+```lisp
+foo(inScheme(short_command))
+foo(inSkill(short_command))
+```
+
+体默认与 `inScheme` / `inSkill` 同列（0 相对缩进）；配置 `rules.inScheme = "indent"` 可改为缩进 4 格，`inSkill` 同样适用。
 
 ### `let` / `letseq` / `letrec` / `prog`
 

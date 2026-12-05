@@ -178,6 +178,8 @@ hanging = ["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", "when
 
 `rules.hanging` 控制调用/特殊 form 的首参数是否留在头行；`procedure`、`lambda`、`defclass` 等定义的签名固定留在头行。
 
+`rules.inScheme` 同时作用于 `inScheme` 与 `inSkill`。
+
 配置命令：
 
 ```sh

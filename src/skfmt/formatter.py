@@ -108,7 +108,7 @@ class Renderer:
             self.render(node.children[0], indent)
             self.out.write(")")
         elif node.kind == "call":
-            self._render_call(node, indent)
+            self._render_call(node, indent, top)
         elif node.kind == "index":
             self._render_index(node, indent)
         elif node.kind == "prefix":
@@ -229,7 +229,7 @@ class Renderer:
                     first = False
                     index = end
                     continue
-            self.render(child, indent)
+            self.render(child, indent, top=top_level)
             if child.kind != "comment":
                 previous_non_comment = child
             first = False
@@ -281,7 +281,7 @@ class Renderer:
             return cached
         scratch = Renderer(self.options, top_level_spacing=False, top_level=False)
         scratch.out = LineBuilder(indent)
-        scratch.render(node, indent)
+        scratch.render(node, indent, top=True)
         lines = scratch.out.finish()
         rendered = (
             len(lines) == 1
@@ -621,7 +621,7 @@ class Renderer:
         self.out.write("]")
 
     # -- calls ---------------------------------------------------------
-    def _render_call(self, node: Node, indent: int) -> None:
+    def _render_call(self, node: Node, indent: int, top: bool = False) -> None:
         head = node.value
         if not node.children:
             self.out.write(head + "()")
@@ -635,8 +635,8 @@ class Renderer:
             self._render_cond(node, indent)
         elif head == "if":
             self._render_if(node, indent)
-        elif head == "inScheme":
-            self._render_in_scheme(node, indent)
+        elif head in {"inScheme", "inSkill"}:
+            self._render_in_scheme(node, indent, top)
         elif head == "lambda":
             self._render_lambda(node, indent)
         elif head in {
@@ -877,8 +877,13 @@ class Renderer:
         self.out.newline(indent)
         self.out.write(")")
 
-    def _render_in_scheme(self, node: Node, indent: int) -> None:
-        self.out.write("inScheme(")
+    def _render_in_scheme(self, node: Node, indent: int, top: bool = False) -> None:
+        if not top:
+            flat = self.flat(node)
+            if flat is not None and self._fits(flat):
+                self.out.write(flat)
+                return
+        self.out.write(node.value + "(")
         body_indent = indent if self.options.in_scheme == "flat" else indent + self.options.indent
         if node.children:
             self.out.newline(body_indent)
@@ -1029,6 +1034,8 @@ class Renderer:
                 self.out.write(packed)
                 self.out.newline(indent)
                 return
+        pairs = self._option_pairs(args, flats)
+        align = self._option_align(pairs, flats, indent)
         first = True
         index = 0
         while index < len(args):
@@ -1045,23 +1052,26 @@ class Renderer:
                 first = True
                 index += 1
                 continue
-            if (
-                arg.kind == "atom"
-                and arg.value.startswith("?")
-                and len(arg.value) > 1
-                and index + 1 < len(args)
-                and args[index + 1].kind != "comment"
-            ):
-                next_flat = flats[index + 1]
-                if flat is not None and next_flat is not None:
-                    pair = flat + " " + next_flat
-                    if indent + len(pair) + self.reserve <= self.options.width:
-                        if not first:
-                            self.out.newline(indent)
-                        self.out.write(pair)
-                        first = False
-                        index += 2
-                        continue
+            if index in pairs and flat is not None:
+                value = args[pairs[index]]
+                value_flat = flats[pairs[index]]
+                if value_flat is None:
+                    if not first:
+                        self.out.newline(indent)
+                    self.out.write(flat + " ")
+                    self.render(value, indent)
+                    first = False
+                    index += 2
+                    continue
+                pad = " " * (align - len(flat) + 1) if align else " "
+                pair = flat + pad + value_flat
+                if indent + len(pair) + self.reserve <= self.options.width:
+                    if not first:
+                        self.out.newline(indent)
+                    self.out.write(pair)
+                    first = False
+                    index += 2
+                    continue
             if not first:
                 self.out.newline(indent)
             if flat is not None and indent + len(flat) + self.reserve <= self.options.width:
@@ -1072,6 +1082,37 @@ class Renderer:
             index += 1
         if not first:
             self.out.newline(indent)
+
+    def _option_pairs(self, args: list[Node], flats: list[str | None]) -> dict[int, int]:
+        pairs: dict[int, int] = {}
+        for index, arg in enumerate(args[:-1]):
+            if (
+                arg.kind == "atom"
+                and arg.value.startswith("?")
+                and len(arg.value) > 1
+                and flats[index] is not None
+                and args[index + 1].kind != "comment"
+            ):
+                pairs[index] = index + 1
+        return pairs
+
+    def _option_align(self, pairs: dict[int, int], flats: list[str | None], indent: int) -> int:
+        if not pairs:
+            return 0
+        keys = [flats[key] for key in pairs]
+        if any(key is None for key in keys):
+            return 0
+        if any(flats[value] is None for value in pairs.values()):
+            return 0
+        width = max(len(key) for key in keys if key is not None)
+        for key, value in pairs.items():
+            key_flat = flats[key]
+            value_flat = flats[value]
+            assert key_flat is not None and value_flat is not None
+            pair = key_flat + " " * (width - len(key_flat) + 1) + value_flat
+            if indent + len(pair) + self.reserve > self.options.width:
+                return 0
+        return width
 
     # -- flat rendering ------------------------------------------------
     def flat(self, node: Node) -> str | None:
@@ -1186,7 +1227,16 @@ class Renderer:
         return f"({left}{body}{right})"
 
     def _flat_call(self, node: Node) -> str | None:
-        if node.value in {"procedure", "defmacro", "defmethod", "defclass", "inScheme"}:
+        if node.value in {"inScheme", "inSkill"}:
+            body = [c for c in node.children if c.kind != "comment"]
+            if len(body) != 1:
+                return None
+            inner = self.flat(body[0])
+            if inner is None:
+                return None
+            left, right = self._pad_pair(inner)
+            return f"{node.value}({left}{inner}{right})"
+        if node.value in {"procedure", "defmacro", "defmethod", "defclass"}:
             empty_defclass = node.value == "defclass" and (
                 len(node.children) < 3 or not node.children[2].children
             )
