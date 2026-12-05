@@ -5,6 +5,7 @@ import difflib
 import os
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
@@ -297,16 +298,12 @@ def _apply_cli_options(args: argparse.Namespace, options: Options) -> Options:
         unknown = "error"
     elif args.best_effort:
         unknown = "conservative"
-    return Options(
+    return replace(
+        options,
         width=args.line_width if args.line_width is not None else options.width,
-        indent=options.indent,
         base_indent=args.base_indent if args.base_indent is not None else options.base_indent,
         categories=cats,
         unknown=unknown,
-        in_scheme=options.in_scheme,
-        case_mode=options.case_mode,
-        hanging=options.hanging,
-        config_path=options.config_path,
         warnings=list(options.warnings),
     )
 
@@ -329,18 +326,7 @@ def _format_text(text: str, args: argparse.Namespace, options: Options) -> Forma
     if opts.base_indent is None and not args.paths:
         base_indent = _auto_base_indent(text)
         top_level = base_indent == 0
-        opts = Options(
-            width=opts.width,
-            indent=opts.indent,
-            base_indent=base_indent,
-            categories=opts.categories,
-            unknown=opts.unknown,
-            in_scheme=opts.in_scheme,
-            case_mode=opts.case_mode,
-            hanging=opts.hanging,
-            config_path=opts.config_path,
-            warnings=list(opts.warnings),
-        )
+        opts = replace(opts, base_indent=base_indent)
     return format_source(text, opts, top_level=top_level, end_marker=end_marker)
 
 
@@ -424,6 +410,16 @@ def _read_stdin() -> bytes:
         return b""
 
 
+def _echo_piped_stdin() -> None:
+    """Preserve input bytes for editor filters when setup fails before reading."""
+    try:
+        if sys.stdin.isatty():
+            return
+        sys.stdout.buffer.write(sys.stdin.buffer.read())
+    except (OSError, ValueError):
+        return
+
+
 def _diff(path: str, before: str, after: str) -> str:
     return "".join(
         difflib.unified_diff(
@@ -476,7 +472,7 @@ def _run_config(args: argparse.Namespace, lang: str) -> int:
         if command == "get":
             spec = config_key_spec(args.key)
             path = _active_config_path(raw_config, cwd, create=False)
-            options = load_config(path, cwd)
+            options = load_config(path, cwd).normalized()
             print(format_config_value(config_option_value(options, args.key), spec))
             return 0
         if command == "trace":
@@ -541,6 +537,8 @@ def _main(arguments: list[str]) -> int:
         options = load_config(args.config, start)
     except ConfigError as exc:
         print(f"{TOOL_NAME}: {exc}", file=sys.stderr)
+        if stdin_mode and args.command == "format":
+            _echo_piped_stdin()
         return 2
     if args.verbose:
         if options.config_path:

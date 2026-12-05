@@ -97,7 +97,9 @@ def config_option_value(options: Options, key: str) -> Any:
         return options.in_scheme
     if key == "rules.case":
         return options.case_mode
-    return list(options.hanging)
+    if key == "rules.hanging":
+        return list(options.hanging)
+    raise ConfigError(f"unhandled configuration key: {key}")
 
 
 def format_config_value(value: Any, spec: KeySpec) -> str:
@@ -269,7 +271,7 @@ indent = 4
 # start at column 0 and stdin without --lines reuses the input indentation.
 # base_indent = 0
 
-# Glob patterns matched recursively when a directory is passed as input.
+# Relative glob patterns matched recursively when a directory is passed as input.
 file_patterns = @FILE_PATTERNS@
 
 [categories]
@@ -291,7 +293,7 @@ spacing = true
 tight-brackets = true
 # Add parentheses around higher-precedence subexpressions.
 precedence-parens = true
-# Align consecutive assignments that have no blank line between them.
+# Align consecutive top-level assignments that have no blank line between them.
 align-assignments = true
 wrapping = true
 comments = true
@@ -304,10 +306,12 @@ end-marker = true
 #   "opaque"       keep that form byte-for-byte and print a warning (default)
 #   "error"        stop with exit status 2 (same as --strict)
 #   "conservative" use whitespace-only layout for the whole input
+#                  (selections keep affected forms unchanged)
 unknown = "opaque"
 
 [rules]
-# "flat" puts inScheme at column 0; "indent" indents it like a normal body.
+# "flat" puts inScheme body at the same column as inScheme; "indent" indents
+# it like a normal body.
 inScheme = "flat"
 
 # "align" aligns keys of single-value case clauses; "block" puts every case
@@ -337,7 +341,7 @@ indent = 4
 # stdin 且未使用 --lines 时沿用输入中的整体缩进。
 # base_indent = 0
 
-# 目录输入时递归匹配的文件名 glob 模式。
+# 目录输入时递归匹配的文件名 glob 模式（相对路径）。
 file_patterns = @FILE_PATTERNS@
 
 [categories]
@@ -355,7 +359,7 @@ spacing = true
 tight-brackets = true
 # 按优先级给高优先级子表达式补小括号。
 precedence-parens = true
-# 连续且无空行的赋值语句对齐 = 与行尾注释。
+# 连续且无空行的顶层赋值语句对齐 = 与行尾注释。
 align-assignments = true
 wrapping = true
 comments = true
@@ -366,11 +370,11 @@ end-marker = true
 # 顶层 form 使用解析器无法识别的读取器语法时如何处理：
 #   "opaque"       整个 form 按原字节保留并输出警告（默认）
 #   "error"        以状态码 2 停止（等同于 --strict）
-#   "conservative" 对整份输入使用保守的空白布局
+#   "conservative" 对整份输入使用保守的空白布局；选区中受影响片段保持原样
 unknown = "opaque"
 
 [rules]
-# "flat" 让 inScheme 顶格；"indent" 像普通 body 一样缩进。
+# "flat" 让 inScheme 的体与它同列；"indent" 像普通 body 一样缩进。
 inScheme = "flat"
 
 # "align" 对齐单值 case 分支的键；"block" 让每个 case 分支独立成缩进行。

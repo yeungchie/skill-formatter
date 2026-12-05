@@ -61,6 +61,8 @@ FORMS = {
         "ycTry(\n    foo(1)\n    ?except {\n        a\n        b\n    }\n"
         "    ?finally {\n        c\n        d\n    }\n)\n",
     ),
+    "space-separated-forms": ("foo (a)", "foo\na()\n"),
+    "non-callable-head": ("( 1  2 )", "(1 2)\n"),
     "let": ("let((len i)\nlen = 1\n)", "let((len i)\n    len = 1\n)\n"),
     "errset": ("errset(\n(foo a)\nnil\n)", "errset(foo(a) nil)\n"),
     "if-then-else": (

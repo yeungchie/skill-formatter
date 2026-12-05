@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,14 @@ def test_vim74_static_compatibility() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_vim_help_requires_current_minimum_version() -> None:
+    source = (ROOT / "editors" / "vim" / "autoload" / "skfmt.vim").read_text(encoding="utf-8")
+    help_text = (ROOT / "editors" / "vim" / "doc" / "skfmt.txt").read_text(encoding="utf-8")
+    match = re.search(r"let s:min_version = '([^']+)'", source)
+    assert match is not None
+    assert f">= {match.group(1)}" in help_text
 
 
 def test_vscode_manifest_only_contributes_formatter() -> None:

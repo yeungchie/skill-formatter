@@ -37,7 +37,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "lines": (
             "Format only the selected lines A:B (1-based, inclusive; 'A:' and ':B' "
             "open-ended; repeatable). Incomplete fragments and unsupported forms are left "
-            "unchanged. "
+            "unchanged (error with --strict). "
             "One input only."
         ),
         "line_width": (
@@ -45,7 +45,10 @@ TEXTS: dict[str, dict[str, str]] = {
             "Long lists put each element on its own line."
         ),
         "base_indent": "Base indentation for selected fragments or the outermost form.",
-        "stdin_path": "Path stdin represents, used to locate {config}.",
+        "stdin_path": (
+            "Path stdin represents; enables file-mode behavior such as {config} lookup "
+            "and the ; END marker."
+        ),
         "cats": (
             "Categories to enable as NAME[:VALUE] (space or comma separated; repeatable): "
             "{categories}. VALUE is true/false/1/0 (case-insensitive); omitted VALUE means true. "
@@ -53,7 +56,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "config": "Read settings from PATH instead of searching for {config}.",
         "config_file": "Config file to read or update.",
-        "strict": "Treat unsupported-syntax warnings as errors.",
+        "strict": "Treat syntax/structure warnings as errors.",
         "best_effort": (
             "Use conservative layout for unsupported syntax; selected fragments keep "
             "affected forms unchanged."
@@ -125,13 +128,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "write": "原地改写有变化的文件。",
         "lines": (
             "只格式化第 A:B 行（1 基、含两端，'A:'/':B' 为开放区间，可重复）；"
-            "片段不完整或含未确认语法时保持原样。只允许一个输入。"
+            "片段不完整或含未确认语法时保持原样（--strict 下报错）。只允许一个输入。"
         ),
         "line_width": (
             "整行输出宽度上限，含缩进（默认 120，最小 20）。超长 list 的每个元素独占一行。"
         ),
         "base_indent": "选区片段或最外层 form 的起始缩进。",
-        "stdin_path": "stdin 对应的文件路径，用于查找 {config}。",
+        "stdin_path": "stdin 对应的文件路径；启用文件模式行为，如查找 {config} 与补 ; END。",
         "cats": (
             "启用的分类，写作 NAME[:VALUE]（空格或逗号分隔，可重复）：{categories}。"
             "VALUE 为 true/false/1/0（大小写不敏感）；省略 VALUE 等于 true。"
@@ -139,7 +142,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "config": "从 PATH 读取配置，不再向上查找 {config}。",
         "config_file": "要读取或写入的配置文件。",
-        "strict": "把未支持语法警告视为错误。",
+        "strict": "把未确认或歧义语法警告视为错误。",
         "best_effort": "未确认语法使用保守空白布局；选区中受影响片段保持原样。",
         "quiet": "不输出未支持语法警告。",
         "verbose": "向 stderr 输出配置来源与每个输入的状态。",

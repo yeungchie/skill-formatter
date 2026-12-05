@@ -53,7 +53,7 @@ OPTIONS
 
 If no command is available, or `uvx skfmt` fails (for example without PyPI
 access), formatting is refused with an error.  The plugin runs the resolved
-command with `--version` before formatting and requires `>= 0.1.0`; older or
+command with `--version` before formatting and requires `>= 0.2.2`; older or
 unparseable versions are refused.  |:SkfmtVersion| shows the resolved command.
 
 Vim 7.4 NOTES

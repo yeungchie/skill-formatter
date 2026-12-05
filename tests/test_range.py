@@ -134,6 +134,11 @@ def test_comment_only_range_is_noop() -> None:
     assert format_range(source, [(2, 2)]).text == source
 
 
+def test_range_does_not_add_top_level_comment_spacing() -> None:
+    source = "foo( 1 )\n; doc\nbar( 2 )\n"
+    assert format_range(source, [(1, 3)]).text == "foo(1)\n\n; doc\nbar(2)\n"
+
+
 def test_base_indent_override() -> None:
     source = "foo(a)\n"
     assert format_range(source, [(1, 1)], options=None).text == "foo(a)\n"

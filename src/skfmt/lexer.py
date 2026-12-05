@@ -180,6 +180,12 @@ def lex(text: str) -> LexResult:
             advance(text[start:pos])
             continue
 
+        if text.startswith("|=", pos):
+            pos += 2
+            push("atom", start, pos, start_line, start_col)
+            advance("|=")
+            continue
+
         if ch == "|":
             if text.startswith("||", pos):
                 pos += 2

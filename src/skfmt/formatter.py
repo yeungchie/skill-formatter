@@ -207,12 +207,13 @@ class Renderer:
                 elif self.options.enabled("blank-lines") and self._starts_comment_group(
                     children, index
                 ):
-                    blanks = 2 if top_level else 1
+                    blanks = 2 if top_level and self.top_level_spacing else 1
                 elif child.blank_before:
                     if not self.options.enabled("blank-lines"):
                         blanks = child.blank_before
                     elif (
                         top_level
+                        and self.top_level_spacing
                         and child.kind == "comment"
                         and not child.inline
                         and not self._starts_comment_group(children, index)
@@ -1382,6 +1383,8 @@ def _canonical_node(node: Node, keep_groups: bool = True, flatten_braces: bool =
         return f"({node.value} {args})" if args else f"({node.value})"
     if node.kind == "seq":
         return f"({args})"
+    if node.kind == "postfix" and node.value in {"++", "--"}:
+        return f"{_canonical_node(node.children[0], keep_groups)}{node.value}"
     if node.kind in {"binary", "assign", "unary", "postfix"}:
         return f"({node.value} {args})"
     if node.kind == "prefix":

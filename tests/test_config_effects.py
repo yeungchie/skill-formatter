@@ -1,8 +1,10 @@
+import argparse
 from pathlib import Path
 
 import pytest
 
 from skfmt import format_source
+from skfmt.cli import _apply_cli_options
 from skfmt.config import ConfigError, load_config
 
 
@@ -16,6 +18,20 @@ def test_format_width(tmp_path: Path) -> None:
     source = 'list("aaaaaaaaaaaaaaaaaaaa" "bbbbbbbbbbbbbbbbbbbb")\n'
     result = format_source(source, _config(tmp_path, "[format]\nwidth = 30\n"))
     assert result.text == 'list(\n    "aaaaaaaaaaaaaaaaaaaa"\n    "bbbbbbbbbbbbbbbbbbbb"\n)\n'
+
+
+def test_file_patterns_survive_option_rebuilds(tmp_path: Path) -> None:
+    options = _config(tmp_path, '[format]\nfile_patterns = ["*.skill"]\n')
+    assert options.file_patterns == ("*.skill",)
+    assert options.normalized().file_patterns == ("*.skill",)
+    args = argparse.Namespace(
+        cats=None,
+        strict=False,
+        best_effort=False,
+        line_width=None,
+        base_indent=None,
+    )
+    assert _apply_cli_options(args, options).file_patterns == ("*.skill",)
 
 
 def test_format_indent(tmp_path: Path) -> None:

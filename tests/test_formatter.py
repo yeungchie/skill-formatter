@@ -464,6 +464,19 @@ def test_tilde_arrow_normalizes_only_method_calls() -> None:
     assert format_source("obj~>a->b()").text == "obj~>a->b()\n"
 
 
+def test_or_assignment_survives_spacing_variants() -> None:
+    expected = "x |= 1\n"
+    for source in ("x|=1\n", "x|= 1\n", "x |=1\n", "x |= 1\n"):
+        assert format_source(source).text == expected
+    assert format_source("a|b").text == "a | b\n"
+    assert format_source("a||b").text == "a || b\n"
+
+
+def test_spaced_postfix_increment_normalizes_to_attached_form() -> None:
+    assert format_source("x ++").text == "x++\n"
+    assert format_source("x --").text == "x--\n"
+
+
 def test_simple_lambda_call_stays_single_line() -> None:
     source = '_AssertError(lambda(() ycJson::Decode("")) "decode: empty input errors")'
     assert format_source(source).text == source + "\n"

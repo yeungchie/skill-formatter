@@ -1,6 +1,6 @@
 # skfmt
 
-一个面向 Cadence SKILL 源码的保守格式化器。默认做结构重排，但只改变空白与调用括号位置；不改变 token、注释正文或语义。遇到未确认的读取器语法时，整个顶层 form 原样保留。
+一个面向 Cadence SKILL 源码的保守格式化器。默认做结构重排：调整空白、缩进与括号位置，把 S 风格调用归一为 C 风格，并为 `ycTry` 的多语句处理器补 `progn` 花括号；除此之外不改变标识符、字符串、注释正文或语义。遇到未确认的读取器语法时，整个顶层 form 原样保留。
 
 支持的语法 form 与格式化前后差异见 [docs/supported-forms.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/supported-forms.md)。
 
@@ -80,24 +80,29 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | --- | --- |
 | `PATH` | 文件、目录或 `-`（stdin）；目录按 `format.file_patterns` 递归展开（默认 `*.il` / `*.ils`）；重复路径按解析后的绝对路径去重，保留首次出现的写法与顺序 |
 | `-w, --write` | 仅 `format`：原子写入；失败不写任何字节 |
-| `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整或含未确认语法时保持原样 |
+| `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整或含未确认语法时保持原样（`--strict` 下报错） |
 | `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 120 |
 | `--base-indent N` | 指定选区片段或最外层 form 的起始缩进 |
-| `--stdin-path PATH` | stdin 输入对应的真实文件路径 |
+| `--stdin-path PATH` | stdin 输入对应的真实文件路径；用于查找配置并按文件模式补 `; END` |
+| `--config PATH` | 指定 `skfmt.toml`，不再向上查找 |
 | `--cats NAME[:VALUE] ...` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
-| `--strict` | 任一警告视为错误 |
+| `--strict` | 未确认或歧义语法警告视为错误 |
 | `--best-effort` | 未确认语法使用保守空白布局；选区中受影响片段保持原样 |
+| `-q, --quiet` | 不输出未确认语法警告 |
 | `-v, --verbose` | 向 stderr 输出配置来源与每个输入的状态 |
+| `--zh` / `--en` | 强制中文 / 英文帮助与诊断；两者互斥 |
 
-退出码：`0` 成功；`1` check/diff 有差异；`2` 用法、IO、解析/校验失败或 strict 警告。
+`--strict` 与 `--best-effort` 互斥；`-q` 与 `-v` 互斥。
+
+退出码：`0` 成功；`1` check/diff 有差异；`2` 用法、IO、解析/校验失败或 strict 警告；`130` 被 Ctrl+C 中断。
 
 `format` 一次到位：格式化后的结果再次 `format` 不会变化，直接 `check` 应通过。该不变性由回归测试与实战测试门禁保障，不在用户运行时额外校验。
 
-`stdin` 格式化模式出错时会把输入原字节写回 stdout 并返回 2，保证 `:%!skfmt format` 与编辑器不会丢文本。
+`stdin` 格式化模式在输入解码、配置读取或格式化出错时会把输入原字节写回 stdout 并返回 2，保证 `:%!skfmt format` 与编辑器不会丢文本。
 
 `stdin` 读取到 EOF 为止；POSIX 终端用 `Ctrl+D` 结束输入，Windows 控制台通常用 `Ctrl+Z`，或改用管道/重定向输入。
 
-`Ctrl+C` 视为中止：返回 130，不写文件，也不输出部分格式化结果。
+`Ctrl+C` 视为中止：返回 130，不再处理后续输入；中断前已原子写入的文件保持已写入状态。
 
 帮助信息支持中文/英文：按 `SKFMT_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANGUAGE`、`LANG` 与系统默认语言自动选择；也可用互斥的 `--zh` / `--en` 强制指定。它们可写在子命令前后，例如 `skfmt --zh check` 与 `skfmt check --zh` 等价。这两个开关只影响帮助、警告与诊断，不改变格式化结果。
 
@@ -151,7 +156,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 [format]
 width = 120
 indent = 4
-base_indent = 0
+# base_indent = 0
 file_patterns = ["*.il", "*.ils"]   # 目录输入时递归匹配的文件名
 
 [categories]
@@ -177,18 +182,20 @@ hanging = ["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", "when
 
 `wrapping` 需要 `indent`、`spacing` 与 `comments`；显式关闭其中任一分类会关闭 `wrapping`。`comments` 需要 `indent`。
 
-`categories.*` 也接受 `1` / `0` 或字符串 `"true"` / `"false"`；当前分类不支持其他字符串模式。
+`categories.*` 也接受 `1` / `0` 或字符串 `"true"` / `"false"` / `"1"` / `"0"`；当前分类不支持其他字符串模式。
 
 `rules.hanging` 控制调用/特殊 form 的首参数是否留在头行；`procedure`、`lambda`、`defclass` 等定义的签名固定留在头行。
 
 `rules.inScheme` 同时作用于 `inScheme` 与 `inSkill`。
 
-`format.file_patterns` 控制目录输入时递归匹配哪些文件（glob 模式，默认 `["*.il", "*.ils"]`）；重复路径会按解析后的绝对路径去重。
+`format.file_patterns` 控制目录输入时递归匹配哪些文件（相对 glob 模式，默认 `["*.il", "*.ils"]`，不接受绝对路径或 `..`）；重复路径会按解析后的绝对路径去重。
+
+`format.base_indent` 缺省时文件从第 0 列开始；stdin 且未使用 `--lines` 时会沿用输入的整体缩进。
 
 配置命令：
 
 ```sh
-skfmt config template > skfmt.toml          # 英文注释
+skfmt --en config template > skfmt.toml     # 英文注释
 skfmt --zh config template > skfmt.toml     # 中文注释
 skfmt config get format.width               # 读取生效值
 skfmt config set format.width 100           # 写入当前配置
@@ -227,7 +234,7 @@ VS Code 自带的 `Shift+Alt+F` 是 Format Document，格式化整个文件；Fo
 
 其他语言同理，把 `[skill]` 换成目标语言的 id 即可。`.il`/`.ils` 的语言识别与文件关联由你使用的语言扩展负责，本插件只提供格式化。
 
-Format Selection 只格式化选中的完整行，不会扩展到外层 form；选区按自身最小缩进作为起始缩进，选区外文本逐字保留。片段不完整或离开上下文后结构不成立时保持原样，并在输出面板输出提示。`skfmt.enableRangeFormatting` 为 `false` 时不注册选区格式化，命令面板中的 Format Selection 也会提示已禁用。
+Format Selection 只格式化选中的完整行，不会扩展到外层 form；选区按首个非空行的缩进作为起始缩进，选区外文本逐字保留。片段不完整或离开上下文后结构不成立时保持原样，并在输出面板输出提示。`skfmt.enableRangeFormatting` 为 `false` 时不注册选区格式化，命令面板中的 Format Selection 也会提示已禁用。
 
 扩展按以下顺序解析 CLI：`skfmt.executablePath` → PATH 上的 `skfmt` → `uvx skfmt` → `uv tool run skfmt`。三者都不可用或 `uvx skfmt` 失败时（例如内网无法访问 PyPI），会弹出错误并拒绝格式化。
 
@@ -294,9 +301,9 @@ vim -Nu NONE -c 'helptags ~/.vim/doc' -c 'q'
 - 注释行不按 `--line-width` 折断；超宽注释整行保留，便于用注释绘制对齐图案。
 - 长方法链超出 `--line-width` 时在 `->` / `~>` 前折行；行首为 `->` / `~>` 时上一行末加 `\`，参数内部换行不加。
 - 带括号的方法调用统一输出 `->`；不带括号的 `obj~>field` 属性引用保持原样。
-- 只调整空白与 C/S 调用括号位置；不把 `if` 改 `when`、不把 `strcat` 改 `lsprintf`。
+- 只调整空白、缩进与 C/S 调用括号位置，并把带括号的 `~>` 调用归一为 `->`、给 `ycTry` 多语句处理器补 `{}`；不把 `if` 改 `when`、不把 `strcat` 改 `lsprintf`。
 - 写入前重新解析输出，比较规范化 AST 与注释；不一致立即退出且不写文件。
-- 未确认语法、运算符头列表、非符号头、块注释、竖线符号、位域、未知 `#` 前缀等：默认 `opaque` 下含它的顶层 form 原样保留；`conservative` 下整份输入改用保守空白布局。
+- 未确认读取器语法（运算符头列表、块注释、竖线符号、未知 `#` 前缀等）：默认 `opaque` 下含它的顶层 form 原样保留；`conservative` 下整份输入改用保守空白布局。非符号头列表按数据列表排版；`foo (a)` 按 SKILL 语义视为两个 form。
 
 ## 许可证
 

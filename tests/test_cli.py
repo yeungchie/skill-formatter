@@ -123,6 +123,16 @@ def test_error_echoes_original_stdin() -> None:
     assert result.stdout == source
 
 
+def test_config_error_echoes_original_stdin(tmp_path: Path) -> None:
+    source = "foo(1)\n"
+    result = run_cli(
+        ["--en", "format", "--config", str(tmp_path / "missing.toml")],
+        source,
+    )
+    assert result.returncode == 2
+    assert result.stdout == source
+
+
 def test_diff_prints_unified_diff() -> None:
     source = 'procedure(foo(a "t")\na = 1\n)\n'
     result = run_cli(["--en", "diff"], source)
@@ -497,6 +507,15 @@ def test_config_get_rejects_unknown_key(tmp_path: Path) -> None:
     result = run_cli(["--en", "config", "get", "format.nope"], cwd=tmp_path)
     assert result.returncode == 2
     assert "unknown configuration key" in result.stderr
+
+
+def test_config_get_reports_effective_dependency_state(tmp_path: Path) -> None:
+    (tmp_path / "skfmt.toml").write_text("[categories]\nindent = false\n", encoding="utf-8")
+    wrapping = run_cli(["--en", "config", "get", "categories.wrapping"], cwd=tmp_path)
+    assert wrapping.returncode == 0
+    assert wrapping.stdout == "false\n"
+    comments = run_cli(["--en", "config", "get", "categories.comments"], cwd=tmp_path)
+    assert comments.stdout == "false\n"
 
 
 def test_config_trace_is_blank_without_file(tmp_path: Path) -> None:

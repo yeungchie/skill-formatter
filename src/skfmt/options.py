@@ -1,7 +1,7 @@
 """Formatting options and category definitions."""
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal, cast
 
 CATEGORIES: tuple[str, ...] = (
@@ -143,16 +143,4 @@ class Options:
         if "precedence-parens" in cats and "wrapping" not in cats:
             cats.pop("precedence-parens")
             warnings.append("precedence-parens disabled because wrapping disabled")
-        return Options(
-            width=self.width,
-            indent=self.indent,
-            base_indent=self.base_indent,
-            categories=cats,
-            unknown=self.unknown,
-            in_scheme=self.in_scheme,
-            case_mode=self.case_mode,
-            hanging=self.hanging,
-            file_patterns=self.file_patterns,
-            config_path=self.config_path,
-            warnings=warnings,
-        )
+        return replace(self, categories=cats, warnings=warnings)
