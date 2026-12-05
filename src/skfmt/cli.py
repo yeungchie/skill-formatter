@@ -164,7 +164,6 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
     common.add_argument("--config", type=Path, metavar="PATH", help=strings["config"])
     common.add_argument("--strict", action="store_true", help=strings["strict"])
     common.add_argument("--best-effort", action="store_true", help=strings["best_effort"])
-    common.add_argument("-q", "--quiet", action="store_true", help=strings["quiet"])
     common.add_argument("-v", "--verbose", action="store_true", help=strings["verbose"])
 
     parser = LocalizedParser(
@@ -381,9 +380,7 @@ def _expand_inputs(
     return paths, failed
 
 
-def _print_warnings(path: str, warnings: list[str], quiet: bool, lang: str) -> None:
-    if quiet:
-        return
+def _print_warnings(path: str, warnings: list[str], lang: str) -> None:
     label = tr(lang, "warning_label")
     for warning in warnings:
         print(f"{path}: {label}: {warning}", file=sys.stderr)
@@ -518,9 +515,6 @@ def _main(arguments: list[str]) -> int:
     write = getattr(args, "write", False)
     if args.strict and args.best_effort:
         parser.error(tr(lang, "err_strict_best_effort"))
-    if args.quiet and args.verbose:
-        parser.error(tr(lang, "err_quiet_verbose"))
-
     stdin_mode = not args.paths or args.paths == ["-"]
     if "-" in args.paths and len(args.paths) > 1:
         parser.error(tr(lang, "err_dash_mixed"))
@@ -575,7 +569,7 @@ def _main(arguments: list[str]) -> int:
                 sys.stdout.buffer.write(raw)
             return 2
         if args.verbose:
-            _print_warnings("stdin", result.warnings, args.quiet, lang)
+            _print_warnings("stdin", result.warnings, lang)
         if args.command == "diff":
             diff = _diff("stdin", text, result.text)
             _print_verbose(args, "stdin", result.text != text, lang)
@@ -611,7 +605,7 @@ def _main(arguments: list[str]) -> int:
             failures = 1
             continue
         if args.verbose:
-            _print_warnings(str(path), result.warnings, args.quiet, lang)
+            _print_warnings(str(path), result.warnings, lang)
         changed_now = result.text != text
         if args.command == "format" and not write:
             sys.stdout.write(result.text)

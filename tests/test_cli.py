@@ -346,10 +346,6 @@ def test_warnings_are_silent_by_default() -> None:
     verbose = run_cli(["--en", "format", "-v"], source)
     assert verbose.returncode == 0
     assert "warning" in verbose.stderr
-    quiet = run_cli(["--en", "format", "--quiet"], source)
-    assert quiet.returncode == 0
-    assert quiet.stdout == source
-    assert quiet.stderr == ""
 
 
 def test_help_language_override_chinese() -> None:

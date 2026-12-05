@@ -88,11 +88,10 @@ skfmt config template > skfmt.toml   # 打印配置模板
 | `--cats NAME[:VALUE] ...` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
 | `--strict` | 未确认或歧义语法警告视为错误 |
 | `--best-effort` | 未确认语法使用保守空白布局；选区中受影响片段保持原样 |
-| `-q, --quiet` | 兼容保留；默认已静默，不输出警告 |
 | `-v, --verbose` | 向 stderr 输出配置来源、每个输入状态与警告 |
 | `--zh` / `--en` | 强制中文 / 英文帮助与诊断；两者互斥 |
 
-`--strict` 与 `--best-effort` 互斥；`-q` 与 `-v` 互斥。
+`--strict` 与 `--best-effort` 互斥。
 
 退出码：`0` 成功；`1` check/diff 有差异；`2` 用法、IO、解析/校验失败或 strict 警告；`130` 被 Ctrl+C 中断。
 

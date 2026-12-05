@@ -61,7 +61,6 @@ TEXTS: dict[str, dict[str, str]] = {
             "Use conservative layout for unsupported syntax; selected fragments keep "
             "affected forms unchanged."
         ),
-        "quiet": "Accepted for compatibility; warnings are silent by default.",
         "verbose": "Print config source, per-input status and warnings to stderr.",
         "config_template": "print a commented {config} template",
         "config_get": "print the effective value of KEY",
@@ -94,7 +93,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "err_width_integer": "line width must be an integer",
         "err_width_minimum": "line width must be >= 20",
         "err_strict_best_effort": "--strict and --best-effort are mutually exclusive",
-        "err_quiet_verbose": "--quiet and --verbose are mutually exclusive",
         "err_language_flags": "--zh and --en are mutually exclusive",
         "err_stdin_path": "--stdin-path is only valid when reading stdin",
         "err_write_stdin": "--write cannot be used with stdin",
@@ -144,7 +142,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "config_file": "要读取或写入的配置文件。",
         "strict": "把未确认或歧义语法警告视为错误。",
         "best_effort": "未确认语法使用保守空白布局；选区中受影响片段保持原样。",
-        "quiet": "兼容保留；默认已静默，不输出警告。",
         "verbose": "向 stderr 输出配置来源、每个输入状态与警告。",
         "config_template": "打印带注释的 {config} 模板",
         "config_get": "打印 KEY 的生效值",
@@ -177,7 +174,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "err_width_integer": "行宽必须是整数",
         "err_width_minimum": "行宽必须 >= 20",
         "err_strict_best_effort": "--strict 与 --best-effort 互斥",
-        "err_quiet_verbose": "--quiet 与 --verbose 互斥",
         "err_language_flags": "--zh 与 --en 互斥",
         "err_stdin_path": "--stdin-path 只在读取 stdin 时有效",
         "err_write_stdin": "--write 不能用于 stdin",
