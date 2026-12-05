@@ -23,6 +23,7 @@ DEFAULT_HANGING: tuple[str, ...] = (
     "letrec",
     "prog",
     "case",
+    "ycErrorCase",
     "if",
     "when",
     "unless",

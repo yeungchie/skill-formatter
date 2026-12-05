@@ -169,7 +169,7 @@ unknown = "opaque"        # opaque | error | conservative（保守空白布局�
 [rules]
 inScheme = "flat"         # flat | indent
 case = "align"            # align | block
-hanging = ["let", "letseq", "letrec", "prog", "case", "if", "when", "unless", "while", "foreach", "for", "quote"]
+hanging = ["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", "when", "unless", "while", "foreach", "for", "quote"]
 ```
 
 `wrapping` 需要 `indent`、`spacing` 与 `comments`；显式关闭其中任一分类会关闭 `wrapping`。`comments` 需要 `indent`。

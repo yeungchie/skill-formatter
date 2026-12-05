@@ -15,6 +15,12 @@ def test_cond_clause_stays_a_list_but_inside_calls_convert() -> None:
     assert canon("(cond ((foo a) (bar b)) (t nil))") == ("(cond ((foo a) (bar b)) (t nil))")
 
 
+def test_yc_error_case_clause_is_parsed_like_case() -> None:
+    assert canon("(ycErrorCase e ((A B) (foo a)) (t (bar b)))") == (
+        "(ycErrorCase e ((A B) (foo a)) (t (bar b)))"
+    )
+
+
 def test_let_binding_values_are_code() -> None:
     assert canon("(let (x) (foo x))") == "(let (x) (foo x))"
 

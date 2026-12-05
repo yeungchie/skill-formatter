@@ -1061,7 +1061,7 @@ class Parser:
 
         if head == "cond":
             return self._parse_clauses(first_is_data=False)
-        if head == "case":
+        if head in {"case", "ycErrorCase"}:
             args = [self.parse_expr(Context.CODE, 0, True, True)]
             args.extend(self._parse_clauses(first_is_data=True))
             return args

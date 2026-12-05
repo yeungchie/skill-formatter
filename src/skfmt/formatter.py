@@ -631,7 +631,7 @@ class Renderer:
             self._render_defclass(node, indent)
         elif head in {"let", "letseq", "letrec", "prog"}:
             self._render_let(node, indent)
-        elif head in {"cond", "case"}:
+        elif head in {"cond", "case", "ycErrorCase"}:
             self._render_cond(node, indent)
         elif head == "if":
             self._render_if(node, indent)
@@ -764,7 +764,7 @@ class Renderer:
         args = node.children
         self.out.write(node.value + "(")
         clauses: list[Node]
-        if node.value == "case" and args:
+        if node.value in {"case", "ycErrorCase"} and args:
             first = self._flat_if_fits(args[0])
             if first is None or node.value not in self.options.hanging:
                 self.out.newline(indent + self.options.indent)
@@ -1200,7 +1200,7 @@ class Renderer:
             return None
         if node.value in {"let", "letseq", "letrec", "prog"}:
             return None
-        if node.value in {"cond", "case"}:
+        if node.value in {"cond", "case", "ycErrorCase"}:
             if any(c.kind != "comment" for c in node.children):
                 return None
         if node.value in {"when", "unless", "while"}:

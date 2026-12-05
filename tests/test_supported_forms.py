@@ -19,6 +19,18 @@ FORMS = {
         'case(x\n("a" 1)\n("bb" 2)\n(t 3)\n)',
         'case(x\n    ("a"  1)\n    ("bb" 2)\n    (t    3)\n)\n',
     ),
+    "ycErrorCase": (
+        "ycErrorCase(err\n"
+        "(ycException::IOError\ngetMessage(err)\n)\n"
+        '((ycException::ValueError ycException::TypeError) "value-or-type")\n'
+        '(t "other")\n'
+        ")",
+        "ycErrorCase(err\n"
+        "    (ycException::IOError getMessage(err))\n"
+        '    ((ycException::ValueError ycException::TypeError) "value-or-type")\n'
+        '    (t "other")\n'
+        ")\n",
+    ),
     "let": ("let((len i)\nlen = 1\n)", "let((len i)\n    len = 1\n)\n"),
     "errset": ("errset(\n(foo a)\nnil\n)", "errset(foo(a) nil)\n"),
     "if-then-else": (

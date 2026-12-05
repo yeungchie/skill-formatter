@@ -568,6 +568,30 @@ case(x
 
 所有子句都是“键 + 单个值”且能单行时，按最长键对齐值列；否则块状。配置 `rules.case = "block"` 可关闭对齐。
 
+### `ycErrorCase`
+
+与 `case` 相同的多分支布局：首个错误表达式留在头行，各分支逐行排列，不做列对齐。
+
+```lisp
+ycErrorCase(err
+(ycException::IOError
+getMessage(err)
+)
+((ycException::ValueError ycException::TypeError) "value-or-type")
+(t "other")
+)
+```
+
+```lisp
+ycErrorCase(err
+    (ycException::IOError getMessage(err))
+    ((ycException::ValueError ycException::TypeError) "value-or-type")
+    (t "other")
+)
+```
+
+分支首项按数据解析（类名或类名列表），分支体按代码解析，因此体内的 S 表达式会转成 C 风格。首个表达式放不下时下移到下一行，与 `case` 一致。
+
 ### `errset`
 
 按普通调用处理，不做特殊排版，参数按行宽三档排布：
