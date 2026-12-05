@@ -1674,8 +1674,6 @@ def format_range(
     _, root, parse_warnings, opaque = _parse(text)
     if opts.unknown == "error" and parse_warnings:
         raise FormatError(parse_warnings[0])
-    if opts.unknown == "conservative" and parse_warnings:
-        raise FormatError("conservative unknown policy is not supported with range formatting")
     warnings = list(opts.warnings) + parse_warnings
     offsets = _line_offsets(text)
     total_lines = max(1, len(offsets))
@@ -1698,8 +1696,18 @@ def format_range(
         core_start, core_end = core
         fragment = text[core_start:core_end]
         top_level = _is_top_level_span(root, core_start, core_end)
+        fragment_opts = opts
+        if opts.unknown == "conservative" and any(
+            opaque_start < core_end and opaque_end > core_start
+            for opaque_start, opaque_end in opaque
+        ):
+            fragment_opts = replace(opts, unknown="opaque")
+            line = text.count("\n", 0, core_start) + 1
+            warnings.append(
+                f"line {line}: conservative unknown policy uses opaque for this selection"
+            )
         try:
-            result = _format_fragment(fragment, opts, top_level=top_level)
+            result = _format_fragment(fragment, fragment_opts, top_level=top_level)
         except FormatError as exc:
             line = text.count("\n", 0, core_start) + 1
             warnings.append(f"line {line}: {exc}; selection left unchanged")

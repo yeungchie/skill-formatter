@@ -145,6 +145,14 @@ def test_range_requires_wrapping() -> None:
         format_range("a=1\n", [(1, 1)], Options(categories=categories))
 
 
-def test_range_rejects_conservative_unknown_policy() -> None:
-    with pytest.raises(FormatError):
-        format_range("(+ a b)\n", [(1, 1)], Options(unknown="conservative"))
+def test_range_conservative_keeps_unknown_form_and_formats_rest() -> None:
+    source = "a=1\n#<foo>\nb=2\n"
+    result = format_range(source, [(1, 3)], Options(unknown="conservative"))
+    assert result.text == "a = 1\n#<foo>\nb = 2\n"
+    assert any("opaque" in warning for warning in result.warnings)
+
+
+def test_range_formats_inside_form_with_unknown_syntax() -> None:
+    source = "procedure(foo()\n    a=1\n    #<x>\n    b=2\n)\n"
+    result = format_range(source, [(2, 4)])
+    assert result.text == "procedure(foo()\n    a = 1\n    #<x>\n    b = 2\n)\n"

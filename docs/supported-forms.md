@@ -923,7 +923,7 @@ foo(1)
 
 ## 明确不格式化（原样保留）
 
-以下结构当前标记为不支持：默认 `opaque` 下包含它的**整个顶层 form** 按原字节保留，并向 stderr 输出警告；`--strict` 下直接报错；`--best-effort` / `safety.unknown = "conservative"` 下整份输入改用保守空白布局。
+以下结构当前标记为不支持：默认 `opaque` 下包含它的**整个顶层 form** 按原字节保留，并向 stderr 输出警告；`--strict` 下直接报错；`--best-effort` / `safety.unknown = "conservative"` 下整份输入改用保守空白布局。`--lines` 选区格式化时，含未确认语法的片段按 `opaque` 处理（该顶层 form 原样保留），选区其余部分继续格式化；`conservative` / `--best-effort` 同样降级为 `opaque`。
 
 | 形式 | 示例 | 原因 |
 | --- | --- | --- |
