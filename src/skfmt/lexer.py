@@ -180,12 +180,6 @@ def lex(text: str) -> LexResult:
             advance(text[start:pos])
             continue
 
-        if text.startswith("|=", pos):
-            pos += 2
-            push("atom", start, pos, start_line, start_col)
-            advance("|=")
-            continue
-
         if ch == "|":
             if text.startswith("||", pos):
                 pos += 2
@@ -194,6 +188,15 @@ def lex(text: str) -> LexResult:
                 continue
             closing = text.find("|", pos + 1)
             newline = text.find("\n", pos + 1)
+            quoted = closing >= 0 and (newline < 0 or closing < newline)
+            after = text[pos + 2 : pos + 3]
+            if text.startswith("|=", pos) and (
+                not quoted or not after or after.isspace() or after in '()[]{}";'
+            ):
+                pos += 2
+                push("atom", start, pos, start_line, start_col)
+                advance("|=")
+                continue
             if closing < 0 or (newline >= 0 and closing > newline):
                 pos += 1
                 push("atom", start, pos, start_line, start_col)

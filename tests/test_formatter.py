@@ -472,6 +472,13 @@ def test_or_assignment_survives_spacing_variants() -> None:
     assert format_source("a||b").text == "a || b\n"
 
 
+def test_or_assignment_does_not_break_quoted_symbols() -> None:
+    for source in ("|=|\n", "|=foo|\n", "|==|\n"):
+        result = format_source(source)
+        assert result.text == source
+        assert result.opaque_spans
+
+
 def test_spaced_postfix_increment_normalizes_to_attached_form() -> None:
     assert format_source("x ++").text == "x++\n"
     assert format_source("x --").text == "x--\n"

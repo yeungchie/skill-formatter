@@ -321,9 +321,10 @@ def _format_text(text: str, args: argparse.Namespace, options: Options) -> Forma
     opts = _apply_cli_options(args, options)
     if args.lines:
         return format_range(text, args.lines, opts)
-    end_marker = bool(args.paths) or bool(getattr(args, "stdin_path", None))
+    stdin_input = not args.paths or args.paths == ["-"]
+    end_marker = not stdin_input or bool(getattr(args, "stdin_path", None))
     top_level = True
-    if opts.base_indent is None and not args.paths:
+    if opts.base_indent is None and stdin_input:
         base_indent = _auto_base_indent(text)
         top_level = base_indent == 0
         opts = replace(opts, base_indent=base_indent)

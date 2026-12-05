@@ -223,6 +223,24 @@ def test_stdin_path_locates_config(tmp_path: Path) -> None:
     assert result.stdout == 'procedure(foo(a "t")\n  1\n)\n\n\n; END\n'
 
 
+def test_dash_stdin_matches_implicit_stdin() -> None:
+    source = "    foo( 1 )\n"
+    implicit = run_cli(["format"], source)
+    explicit = run_cli(["format", "-"], source)
+    assert implicit.returncode == 0
+    assert explicit.returncode == 0
+    assert explicit.stdout == implicit.stdout == "    foo(1)\n"
+
+
+def test_dash_stdin_with_stdin_path_uses_file_mode(tmp_path: Path) -> None:
+    result = run_cli(
+        ["format", "--stdin-path", str(tmp_path / "x.il"), "-"],
+        "foo(1)\n",
+    )
+    assert result.returncode == 0
+    assert result.stdout == "foo(1)\n\n\n; END\n"
+
+
 def test_bare_stdin_does_not_add_end_marker() -> None:
     result = run_cli(["format"], "foo( 1 2 )\n")
     assert result.returncode == 0
