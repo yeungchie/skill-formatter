@@ -1,6 +1,6 @@
 # skfmt
 
-一个面向 Cadence SKILL 源码的保守格式化器。默认做结构重排：调整空白、缩进与括号位置，把 S 风格调用归一为 C 风格，并为 `ycTry` 的多语句处理器补 `progn` 花括号；除此之外不改变标识符、字符串、注释正文或语义。遇到未确认的读取器语法时，整个顶层 form 原样保留。
+一个面向 Cadence SKILL 源码的保守格式化器。默认做结构重排：调整空白、缩进与括号位置，把 S 风格调用归一为 C 风格，并为 `ycTry` 的多语句处理器补 `progn` 花括号；除此之外不改变标识符、字符串、注释正文或语义。遇到未确认的读取器语法时，整个顶层 form 原样保留。输出固定为 C 风格，不提供 S 风格输出。
 
 支持的语法 form 与格式化前后差异见 [docs/supported-forms.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/supported-forms.md)。
 
