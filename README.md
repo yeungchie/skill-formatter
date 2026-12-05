@@ -4,6 +4,8 @@
 
 支持的语法 form 与格式化前后差异见 [docs/supported-forms.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/supported-forms.md)。
 
+布局方案的执行顺序与冲突裁决优先级见 [docs/layout-rules.md](https://github.com/yeungchie/skill-formatter/blob/main/docs/layout-rules.md)。
+
 ## 安装
 
 需要 Python 3.12+ 与 [uv](https://docs.astral.sh/uv/)。
