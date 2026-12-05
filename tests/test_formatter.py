@@ -96,6 +96,7 @@ from skfmt.config import load_config
             'case(x\n    ("a"  1)\n    ("bb" 2)\n    (t    3)\n)\n',
         ),
         ("errset(\n(foo a)\nnil\n)", "errset(foo(a) nil)\n"),
+        ("ycTry(1 2 3)", "ycTry(1 2 3)\n"),
     ],
 )
 def test_basic_layouts(source: str, expected: str) -> None:
@@ -133,6 +134,12 @@ def test_nested_in_scheme_single_statement_stays_inline() -> None:
     assert format_source("inSkill(short_command)").text == "inSkill(\nshort_command\n)\n"
     assert format_source("inScheme(\nfoo(1 2 3)\n)\ninScheme(\nbar(4)\n)").text == (
         "inScheme(\nfoo(1 2 3)\n)\n\n\ninScheme(\nbar(4)\n)\n"
+    )
+
+
+def test_yc_try_handler_breaks_after_keyword_when_wide() -> None:
+    assert format_source("ycTry(foo(1) ?except bar(aaaa bbbb cccc))", Options(width=20)).text == (
+        "ycTry(\n    foo(1)\n    ?except bar(\n        aaaa\n        bbbb\n        cccc\n    )\n)\n"
     )
 
 

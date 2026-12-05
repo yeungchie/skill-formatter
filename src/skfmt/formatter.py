@@ -36,6 +36,12 @@ def _is_number(text: str) -> bool:
 FOREACH_MODIFIERS = frozenset({"map", "mapc", "mapcar", "mapcan", "maplist", "mapcon"})
 
 
+def _is_try_keyword(node: Node) -> bool:
+    return (node.kind == "atom" and node.value in {"?except", "?finally"}) or (
+        node.kind == "call" and node.value in {"?except", "?finally"}
+    )
+
+
 def _normalize_inline_comment(value: str) -> str:
     if not value.startswith(";"):
         return value
@@ -633,6 +639,8 @@ class Renderer:
             self._render_let(node, indent)
         elif head in {"cond", "case", "ycErrorCase"}:
             self._render_cond(node, indent)
+        elif head == "ycTry" and any(_is_try_keyword(c) for c in node.children):
+            self._render_yc_try(node, indent)
         elif head == "if":
             self._render_if(node, indent)
         elif head in {"inScheme", "inSkill"}:
@@ -816,6 +824,57 @@ class Renderer:
             if i:
                 self.out.newline(indent)
             self.render(clause, indent)
+
+    def _render_yc_try(self, node: Node, indent: int) -> None:
+        body_indent = indent + self.options.indent
+        segments: list[tuple[Node | None, list[Node]]] = [(None, [])]
+        for child in node.children:
+            if _is_try_keyword(child):
+                segments.append((child, []))
+            else:
+                segments[-1][1].append(child)
+        self.out.write("ycTry(")
+        for keyword, forms in segments:
+            self.out.newline(body_indent)
+            if keyword is None:
+                self._render_block(forms, body_indent)
+            else:
+                self._render_try_segment(keyword, forms, body_indent)
+        self.out.newline(indent)
+        self.out.write(")")
+
+    def _render_try_segment(self, keyword: Node, forms: list[Node], indent: int) -> None:
+        head = self.flat(keyword)
+        if head is not None:
+            self.out.write(head)
+        else:
+            self.render(keyword, indent)
+        statements = [form for form in forms if form.kind != "comment"]
+        if len(forms) == 1 and len(statements) == 1:
+            handler = statements[0]
+            if (
+                handler.kind == "plist"
+                and handler.value == "{"
+                and len([c for c in handler.children if c.kind != "comment"]) > 1
+            ):
+                self._render_try_brace(handler.children, indent)
+            else:
+                self.out.write(" ")
+                self.render(handler, indent)
+            return
+        if statements:
+            self._render_try_brace(forms, indent)
+            return
+        for comment in forms:
+            self.out.newline(indent + self.options.indent)
+            self.render(comment, indent + self.options.indent)
+
+    def _render_try_brace(self, children: list[Node], indent: int) -> None:
+        self.out.write(" {")
+        self.out.newline(indent + self.options.indent)
+        self._render_block(children, indent + self.options.indent)
+        self.out.newline(indent)
+        self.out.write("}")
 
     def _render_if(self, node: Node, indent: int) -> None:
         args = node.children
@@ -1236,6 +1295,8 @@ class Renderer:
                 return None
             left, right = self._pad_pair(inner)
             return f"{node.value}({left}{inner}{right})"
+        if node.value == "ycTry" and any(_is_try_keyword(c) for c in node.children):
+            return None
         if node.value in {"procedure", "defmacro", "defmethod", "defclass"}:
             empty_defclass = node.value == "defclass" and (
                 len(node.children) < 3 or not node.children[2].children
@@ -1284,12 +1345,58 @@ def _parse(text: str) -> tuple[LexResult, Node, list[str], list[tuple[int, int]]
     return lexed, parsed.root, parsed.warnings, parsed.opaque_spans
 
 
+def _canonical_node(node: Node, keep_groups: bool = True, flatten_braces: bool = False) -> str:
+    if node.kind in {"atom", "string"}:
+        return node.value
+    if node.kind == "comment":
+        return ""
+    if node.kind == "opaque":
+        return f"<opaque:{node.value}>"
+    if node.kind == "plist":
+        if flatten_braces and node.value == "{":
+            return " ".join(
+                _canonical_node(child, keep_groups, flatten_braces)
+                for child in node.children
+                if child.kind != "comment"
+            )
+        items = " ".join(
+            _canonical_node(child, keep_groups)
+            for child in node.children
+            if child.kind != "comment"
+        )
+        return f"({items})" if items else "()"
+    if node.kind == "group":
+        inner = _canonical_node(node.children[0], keep_groups)
+        return f"(group {inner})" if keep_groups else inner
+    in_handler = False
+    parts: list[str] = []
+    flatten = node.value == "ycTry"
+    for child in node.children:
+        if child.kind == "comment":
+            continue
+        if flatten and _is_try_keyword(child):
+            in_handler = True
+        parts.append(_canonical_node(child, keep_groups, flatten_braces=flatten and in_handler))
+    args = " ".join(parts)
+    if node.kind == "call":
+        return f"({node.value} {args})" if args else f"({node.value})"
+    if node.kind == "seq":
+        return f"({args})"
+    if node.kind in {"binary", "assign", "unary", "postfix"}:
+        return f"({node.value} {args})"
+    if node.kind == "prefix":
+        return f"({node.value} {args})"
+    if node.kind == "index":
+        return f"(index {args})"
+    return f"<{node.kind}:{node.value}>"
+
+
 def _canonical_without_opaque(root: Node, keep_groups: bool = True) -> str:
     parts: list[str] = []
     for child in root.children:
         if child.kind == "comment" or child.kind == "opaque":
             continue
-        parts.append(child.canonical(keep_groups))
+        parts.append(_canonical_node(child, keep_groups))
     return "\n".join(parts)
 
 

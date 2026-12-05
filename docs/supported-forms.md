@@ -672,6 +672,54 @@ errset(
 )
 ```
 
+### `ycTry`
+
+带 `?except` / `?finally` 分段时整块排版：体逐条拆行，每个分段以关键字开头，处理器紧跟在关键字后；处理器放不下时在处理器内部拆行，不把关键字与处理器分列两行。
+
+```lisp
+ycTry(foo(1 2 3) ?except bar(4 5 6))
+```
+
+```lisp
+ycTry(
+    foo(1 2 3)
+    ?except bar(4 5 6)
+)
+```
+
+处理器是 `let`、`ycErrorCase` 等多行语句时，同样从关键字后开始：
+
+```lisp
+ycTry(foo(1) ?except let((a) a = 1))
+```
+
+```lisp
+ycTry(
+    foo(1)
+    ?except let((a)
+        a = 1
+    )
+)
+```
+
+多个处理器表达式固定写成花括号体并逐行展开，即使单行放得下也一样；没有写花括号的连续处理器会自动补 `{}`（`progn` 语法糖）：
+
+```lisp
+ycTry(foo(1) ?except a b)
+```
+
+```lisp
+ycTry(
+    foo(1)
+    ?except {
+        a
+        b
+    }
+)
+```
+
+`?finally` 与 `?except` 规则相同。只有体、没有分段的 `ycTry(...)` 仍按普通调用三档排布。
+
 ### `progn` / `unwindProtect` / `setq`
 
 按普通控制形式处理：首项留在首行，其余体逐行缩进 4 格；能单行且只有一个体时允许单行。

@@ -1128,6 +1128,7 @@ class Parser:
             "unless",
             "while",
             "setq",
+            "ycTry",
         }:
             return self._parse_exprs(Context.CODE, True)
         return self._parse_exprs(Context.UNKNOWN, False)
