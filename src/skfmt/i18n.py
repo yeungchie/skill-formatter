@@ -29,12 +29,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "diff_description": "Print unified diffs for files or stdin that need formatting.",
         "config_description": "Inspect or update configuration.",
         "paths": (
-            "Input file or directory ('-' = stdin); directories recurse into *.il and *.ils."
+            "Input file or directory ('-' = stdin); directories recurse into the patterns "
+            "from format.file_patterns (default *.il and *.ils); duplicate paths are "
+            "processed once."
         ),
         "write": "Rewrite changed files in place.",
         "lines": (
             "Format only the selected lines A:B (1-based, inclusive; 'A:' and ':B' "
-            "open-ended; repeatable). Incomplete fragments are left unchanged. "
+            "open-ended; repeatable). Incomplete fragments and unsupported forms are left "
+            "unchanged. "
             "One input only."
         ),
         "line_width": (
@@ -51,7 +54,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "config": "Read settings from PATH instead of searching for {config}.",
         "config_file": "Config file to read or update.",
         "strict": "Treat unsupported-syntax warnings as errors.",
-        "best_effort": "Use conservative layout for unsupported syntax.",
+        "best_effort": (
+            "Use conservative layout for unsupported syntax; selected fragments keep "
+            "affected forms unchanged."
+        ),
         "quiet": "Do not print unsupported-syntax warnings.",
         "verbose": "Print config source and per-input status to stderr.",
         "config_template": "print a commented {config} template",
@@ -69,7 +75,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "check_changed": "{count} file(s) would be reformatted; run {tool} format to fix.",
         "interrupted": "interrupted",
         "error_label": "error",
-        "no_skill_files": "no .il or .ils files found",
+        "no_skill_files": "no files matched format.file_patterns",
         "verbose_config": "config: {path}",
         "verbose_no_config": "config: built-in defaults",
         "config_updated": "updated: {path}",
@@ -112,11 +118,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "check_description": "报告文件或 stdin 中需要格式化的内容；有差异退出 1。",
         "diff_description": "为需要格式化的文件或 stdin 输出 unified diff。",
         "config_description": "查看或修改配置。",
-        "paths": "输入文件或目录（'-' 表示 stdin）；目录递归查找 *.il/*.ils。",
+        "paths": (
+            "输入文件或目录（'-' 表示 stdin）；目录按 format.file_patterns 递归查找"
+            "（默认 *.il/*.ils）；重复路径只处理一次。"
+        ),
         "write": "原地改写有变化的文件。",
         "lines": (
             "只格式化第 A:B 行（1 基、含两端，'A:'/':B' 为开放区间，可重复）；"
-            "片段不完整时保持原样。只允许一个输入。"
+            "片段不完整或含未确认语法时保持原样。只允许一个输入。"
         ),
         "line_width": (
             "整行输出宽度上限，含缩进（默认 120，最小 20）。超长 list 的每个元素独占一行。"
@@ -131,7 +140,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "config": "从 PATH 读取配置，不再向上查找 {config}。",
         "config_file": "要读取或写入的配置文件。",
         "strict": "把未支持语法警告视为错误。",
-        "best_effort": "未确认语法使用保守空白布局。",
+        "best_effort": "未确认语法使用保守空白布局；选区中受影响片段保持原样。",
         "quiet": "不输出未支持语法警告。",
         "verbose": "向 stderr 输出配置来源与每个输入的状态。",
         "config_template": "打印带注释的 {config} 模板",
@@ -149,7 +158,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "check_changed": "{count} 个文件需要格式化；可运行 {tool} format 修正。",
         "interrupted": "已中断",
         "error_label": "错误",
-        "no_skill_files": "未找到 .il 或 .ils 文件",
+        "no_skill_files": "没有匹配 format.file_patterns 的文件",
         "verbose_config": "配置: {path}",
         "verbose_no_config": "配置: 内置默认值",
         "config_updated": "已更新: {path}",

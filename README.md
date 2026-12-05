@@ -61,7 +61,7 @@ skfmt check file.il                  # 只检查，有差异 exit 1
 skfmt diff file.il                   # 输出 unified diff
 cat file.il | skfmt format           # stdin 过滤模式
 skfmt format --lines 10:20 file.il   # 只格式化第 10-20 行
-skfmt check src/                     # 递归检查目录下的 *.il / *.ils
+skfmt check src/                     # 递归检查目录（默认匹配 *.il / *.ils）
 skfmt config template > skfmt.toml   # 打印配置模板
 ```
 
@@ -78,15 +78,15 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 | 选项 | 说明 |
 | --- | --- |
-| `PATH` | 文件、目录或 `-`（stdin）；目录递归展开为 `*.il` / `*.ils`；重复路径按解析后的绝对路径去重，保留首次出现的写法与顺序 |
+| `PATH` | 文件、目录或 `-`（stdin）；目录按 `format.file_patterns` 递归展开（默认 `*.il` / `*.ils`）；重复路径按解析后的绝对路径去重，保留首次出现的写法与顺序 |
 | `-w, --write` | 仅 `format`：原子写入；失败不写任何字节 |
-| `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整时保持原样 |
+| `--lines A:B` | 只格式化 A:B 行；1 基、含两端、可重复、支持 `A:` / `:B`；片段不完整或含未确认语法时保持原样 |
 | `--line-width N` | 全局行宽上限；覆盖配置 `format.width`，默认 120 |
 | `--base-indent N` | 指定选区片段或最外层 form 的起始缩进 |
 | `--stdin-path PATH` | stdin 输入对应的真实文件路径 |
 | `--cats NAME[:VALUE] ...` | 只启用列出的分类；空格或逗号分隔、可重复，自动补齐依赖分类 |
 | `--strict` | 任一警告视为错误 |
-| `--best-effort` | 未确认语法使用保守空白布局 |
+| `--best-effort` | 未确认语法使用保守空白布局；选区中受影响片段保持原样 |
 | `-v, --verbose` | 向 stderr 输出配置来源与每个输入的状态 |
 
 退出码：`0` 成功；`1` check/diff 有差异；`2` 用法、IO、解析/校验失败或 strict 警告。

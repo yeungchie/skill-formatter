@@ -707,7 +707,7 @@ def test_check_reports_clean_result(tmp_path: Path) -> None:
 def test_empty_directory_is_an_error(tmp_path: Path) -> None:
     result = run_cli(["--en", "check", str(tmp_path)])
     assert result.returncode == 2
-    assert "no .il or .ils files found" in result.stderr
+    assert "no files matched format.file_patterns" in result.stderr
 
 
 def test_verbose_reports_config_and_status() -> None:
