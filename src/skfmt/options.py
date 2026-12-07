@@ -30,6 +30,8 @@ DEFAULT_HANGING: tuple[str, ...] = (
     "while",
     "foreach",
     "for",
+    "setof",
+    "exists",
     "quote",
 )
 

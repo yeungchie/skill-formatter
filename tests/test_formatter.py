@@ -607,6 +607,23 @@ def test_foreach_multiple_lists_stay_with_variables() -> None:
     )
 
 
+def test_setof_and_exists_follow_foreach_head_layout() -> None:
+    setof = "setof(mapcar x list(1 2 3) long_long_command)"
+    assert format_source(setof, Options(width=40)).text == (
+        "setof(mapcar x list(1 2 3)\n    long_long_command\n)\n"
+    )
+    assert format_source(setof, Options(width=21)).text == (
+        "setof(mapcar x\n    list(1 2 3)\n    long_long_command\n)\n"
+    )
+    exists = "exists((x y) list(1 2) list(3 4) body_long)"
+    assert format_source(exists, Options(width=40)).text == (
+        "exists((x y) list(1 2) list(3 4)\n    body_long\n)\n"
+    )
+    assert format_source(exists, Options(width=30)).text == (
+        "exists((x y)\n    list(1 2)\n    list(3 4)\n    body_long\n)\n"
+    )
+
+
 def test_assignments_align_without_blank_lines() -> None:
     source = "a = 1\nab = 2  ; ab is a variable\nabc = 33  ; abc is a variable\n"
     expected = "a   = 1\nab  = 2   ; ab is a variable\nabc = 33  ; abc is a variable\n"

@@ -34,6 +34,11 @@ def _is_number(text: str) -> bool:
 
 
 FOREACH_MODIFIERS = frozenset({"map", "mapc", "mapcar", "mapcan", "maplist", "mapcon"})
+FOREACH_LIKE_FORMS = frozenset({"foreach", "setof", "exists"})
+CONTROL_FORMS = (
+    frozenset({"progn", "unless", "when", "while", "for", "unwindProtect", "setq"})
+    | FOREACH_LIKE_FORMS
+)
 
 
 def _is_try_keyword(node: Node) -> bool:
@@ -648,16 +653,7 @@ class Renderer:
             self._render_in_scheme(node, indent, top)
         elif head == "lambda":
             self._render_lambda(node, indent)
-        elif head in {
-            "progn",
-            "unless",
-            "when",
-            "while",
-            "foreach",
-            "for",
-            "unwindProtect",
-            "setq",
-        }:
+        elif head in CONTROL_FORMS:
             self._render_control(node, indent)
         else:
             self._render_generic_call(node, indent)
@@ -985,7 +981,7 @@ class Renderer:
             return
         if node.value in self.options.hanging:
             handled = False
-            if node.value == "foreach":
+            if node.value in FOREACH_LIKE_FORMS:
                 handled = self._render_foreach_head(args, indent)
             elif node.value == "for":
                 handled = self._render_head_group(args, indent, 1, 2)
@@ -1321,7 +1317,7 @@ class Renderer:
         if node.value == "if":
             if len([c for c in node.children if c.kind != "comment"]) > 3:
                 return None
-        if node.value in {"foreach", "for"}:
+        if node.value in {"foreach", "for", "setof", "exists"}:
             if len([c for c in node.children if c.kind != "comment"]) > 2:
                 return None
         args = [self.flat(c) for c in node.children if c.kind != "comment"]

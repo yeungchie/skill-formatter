@@ -25,8 +25,8 @@
 
 1. **不可安全解析的 form 原样保留。** 未确认读取器语法使所在顶层 form 整体 opaque；`conservative` / `--best-effort` 下整份输入改用保守空白布局；`--strict` / `unknown = "error"` 直接报错。
 2. **选区边界优先于整文件规则。** `--lines` 只改选中片段：不做顶层空行分隔、不补 `; END`；片段不完整或结构校验失败时整段保持原样并告警；片段含未确认语法时降级为 `opaque`，其余部分继续格式化。
-3. **特殊 form 专用布局优先于普通调用排版。** `procedure`、`defclass`、`let` 族、`cond`、`case`、`ycErrorCase`、`ycTry`、`if`、`foreach`/`for`、`inScheme`/`inSkill`、`lambda` 等先走专用布局，不会被压成一行普通调用。
-4. **头行语义组优先于参数整体下移。** `rules.hanging` 中的 form、`foreach`/`for` 的变量与列表组尽量留在首行，其余参数再另起。
+3. **特殊 form 专用布局优先于普通调用排版。** `procedure`、`defclass`、`let` 族、`cond`、`case`、`ycErrorCase`、`ycTry`、`if`、`foreach`/`setof`/`exists`/`for`、`inScheme`/`inSkill`、`lambda` 等先走专用布局，不会被压成一行普通调用。
+4. **头行语义组优先于参数整体下移。** `rules.hanging` 中的 form、`foreach`/`setof`/`exists`/`for` 的变量与列表组尽量留在首行，其余参数再另起。
 5. **`list` 每元素一行优先于三档打包。** `list` 超宽时不使用“参数整体挪到下一行”的中间档，直接每个元素独占一行。
 6. **`?key value` 成对优先于逐参数拆行。** 选项对保持同行；所有选项值都单行且放得下时按最长键对齐值列；值是 `let`、`cond` 等无法单行化的语句时，值紧跟键开始拆行，并取消该调用的值列对齐。
 7. **顶层分隔与赋值对齐优先于原始空行数量。** 顶层默认两行空行，连续赋值、连续注释与原本紧贴的单行语句另有例外（见 3.3）。
@@ -84,7 +84,7 @@
 6. `if`
 7. `inScheme` / `inSkill`
 8. `lambda`
-9. `progn` / `unless` / `when` / `while` / `foreach` / `for` / `unwindProtect` / `setq`
+9. `progn` / `unless` / `when` / `while` / `foreach` / `setof` / `exists` / `for` / `unwindProtect` / `setq`
 10. 普通调用（三档参数排布）
 
 列表、花括号、索引、前缀、一元/二元表达式按节点类型在调用分派之外处理。
@@ -99,7 +99,7 @@
 
 附加规则（在对应档位内优先于普通逐参数排布）：
 
-- `rules.hanging` 中的 head 与 `foreach`/`for` 的头部组尽量留在首行。
+- `rules.hanging` 中的 head 与 `foreach`/`setof`/`exists`/`for` 的头部组尽量留在首行。
 - `list` 超宽时直接进入“每元素一行”，不使用第二档。
 - `?key value` 成对保持同行；值是 `let`、`cond` 等无法单行化的语句时紧跟在键后拆行；所有选项值单行时按最长键对齐。
 - 嵌套调用从最外层开始逐层拆行，内层单行放得下就保持单行。
@@ -129,7 +129,7 @@
 | `ycTry` | 仅带 `?except` / `?finally` 分段时：体逐条拆行，关键字与处理器同行，多语句处理器写花括号体，连续裸处理器自动补 `{}`；纯 body 按普通调用三档 |
 | `if` | `then` / `else` 独占标记行，分支体缩进 4 格 |
 | `when` / `unless` / `while` | 条件尽量留首行，体逐条缩进 4 格 |
-| `foreach` / `for` | 变量与列表组尽量留首行，体缩进 4 格 |
+| `foreach` / `setof` / `exists` / `for` | 变量与列表组尽量留首行，体缩进 4 格 |
 | `inScheme` / `inSkill` | 顶层语句逐条拆行、体内语句与 form 同列（`rules.inScheme = "indent"` 改为缩进 4 格）；非顶层位置（如参数、`let` 体）的单语句且单行放得下时保持单行 |
 | `lambda` | 签名留首行，体缩进 4 格；整体能单行时随外层保持单行 |
 | `progn` / `unwindProtect` / `setq` | 能单行则单行；需要拆行时体逐条缩进 4 格（首项不悬挂） |

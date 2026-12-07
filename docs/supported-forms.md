@@ -566,7 +566,7 @@ while(i <= n
 
 条件留在首行，体缩进 4 格。
 
-### `foreach` / `for`
+### `foreach` / `setof` / `exists` / `for`
 
 ```lisp
 foreach(item items
@@ -579,7 +579,7 @@ foreach(item items
 )
 ```
 
-`foreach` 的首行尽量保留 `[map*] 变量 列表表达式`；只有这一段超宽时才把列表表达式移到下一行：
+`foreach`、`setof`、`exists` 的首行尽量保留 `[map*] 变量 列表表达式`；只有这一段超宽时才把列表表达式移到下一行：
 
 ```lisp
 foreach(mapcar x list(1 2 3)
@@ -594,7 +594,7 @@ foreach(mapcar x
 )
 ```
 
-不带映射函数（`map`、`mapc`、`mapcar`、`mapcan`、`maplist`、`mapcon`）时规则相同。多变量 `foreach` 的各个列表表达式同样尽量留在首行。
+不带映射函数（`map`、`mapc`、`mapcar`、`mapcan`、`maplist`、`mapcon`）时规则相同。多变量时 `foreach`、`setof`、`exists` 的各个列表表达式同样尽量留在首行。
 
 `for` 的首行保留变量、起始值与结束值，放不下时逐项下移；体缩进 4 格。
 
