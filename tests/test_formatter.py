@@ -624,6 +624,40 @@ def test_setof_and_exists_follow_foreach_head_layout() -> None:
     )
 
 
+def test_binary_chain_continuations_follow_line_start() -> None:
+    wide = "aaaaaaaaaaaaaaaa && bbbbbbbbbbbbbbbb && cccccccccccccccc"
+    setof = f"setof(mapcar x list(1 2 3) {wide})"
+    assert format_source(setof, Options(width=40)).text == (
+        "setof(mapcar x list(1 2 3)\n"
+        "    aaaaaaaaaaaaaaaa\n"
+        "    && bbbbbbbbbbbbbbbb\n"
+        "    && cccccccccccccccc\n"
+        ")\n"
+    )
+    exists = f"exists((x y) list(1 2) list(3 4) {wide})"
+    assert format_source(exists, Options(width=40)).text == (
+        "exists((x y) list(1 2) list(3 4)\n"
+        "    aaaaaaaaaaaaaaaa\n"
+        "    && bbbbbbbbbbbbbbbb\n"
+        "    && cccccccccccccccc\n"
+        ")\n"
+    )
+    call = f"foo({wide})"
+    assert format_source(call, Options(width=40)).text == (
+        "foo(\n    aaaaaaaaaaaaaaaa\n    && bbbbbbbbbbbbbbbb\n    && cccccccccccccccc\n)\n"
+    )
+    nested = f"procedure(foo() setof(mapcar x list(1 2 3) {wide}))"
+    assert format_source(nested, Options(width=40)).text == (
+        "procedure(foo()\n"
+        "    setof(mapcar x list(1 2 3)\n"
+        "        aaaaaaaaaaaaaaaa\n"
+        "        && bbbbbbbbbbbbbbbb\n"
+        "        && cccccccccccccccc\n"
+        "    )\n"
+        ")\n"
+    )
+
+
 def test_assignments_align_without_blank_lines() -> None:
     source = "a = 1\nab = 2  ; ab is a variable\nabc = 33  ; abc is a variable\n"
     expected = "a   = 1\nab  = 2   ; ab is a variable\nabc = 33  ; abc is a variable\n"

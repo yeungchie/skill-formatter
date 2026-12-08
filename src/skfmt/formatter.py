@@ -487,12 +487,20 @@ class Renderer:
         else:
             info = BINARY.get(node.value)
             prec = info[0] if info is not None else 0
+            cont_indent = self._continuation_indent(indent)
             head, segments = self._split_binary_chain(node)
             self._render_operand(head, indent, prec, node.value, False)
             for op, operand in segments:
-                self.out.newline(indent + self.options.indent)
+                self.out.newline(cont_indent)
                 self.out.write(op + " ")
-                self._render_operand(operand, indent + self.options.indent, prec, op, True)
+                self._render_operand(operand, cont_indent, prec, op, True)
+
+    def _continuation_indent(self, indent: int) -> int:
+        """Hang one level from a line that already has content, else stay at line start."""
+        line = self.out.current
+        if not line.strip():
+            return len(line)
+        return len(line) - len(line.lstrip()) + self.options.indent
 
     def _split_binary_chain(self, node: Node) -> tuple[Node, list[tuple[str, Node]]]:
         info = BINARY.get(node.value)
