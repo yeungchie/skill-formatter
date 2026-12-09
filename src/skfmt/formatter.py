@@ -110,6 +110,8 @@ class Renderer:
             self.out.write(node.value)
         elif node.kind == "comment":
             self._render_comment(node, indent)
+        elif node.kind == "commented":
+            self._render_commented(node, indent)
         elif node.kind == "opaque":
             self._render_opaque(node, indent)
         elif node.kind == "plist":
@@ -182,6 +184,19 @@ class Renderer:
             self.out.newline(indent)
         self.out.write(node.value)
         self.out.newline(indent)
+
+    def _render_commented(self, node: Node, indent: int) -> None:
+        self.render(node.children[0], indent)
+        for comment in node.children[1:]:
+            if comment.kind != "comment":
+                continue
+            if comment.inline and self.out.current.strip():
+                self.out.write("  " + _normalize_inline_comment(comment.value))
+            else:
+                if self.out.current.strip():
+                    self.out.newline(indent)
+                self.out.write(comment.value)
+            self.out.newline(indent)
 
     def _render_opaque(self, node: Node, indent: int) -> None:
         parts = node.value.splitlines() or [""]
@@ -441,17 +456,97 @@ class Renderer:
         self.out.write(")")
 
     def _render_bindings(self, node: Node, indent: int) -> None:
+        groups = self._binding_line_groups(node.children)
+        child_indent = indent + self.options.indent
+        if groups is not None and all(
+            self._fits_at(child_indent, " ".join(group)) for group in groups
+        ):
+            self.out.write("(")
+            for group in groups:
+                self.out.newline(child_indent)
+                self.out.write(" ".join(group))
+            self.out.newline(indent)
+            self.out.write(")")
+            return
+
         flat = self.flat(node)
         if flat is not None and self._fits(flat):
             self.out.write(flat)
             return
+
+        if node.children and all(
+            child.kind != "comment" and not child.blank_before and self.flat(child) is not None
+            for child in node.children
+        ):
+            self._render_binding_packed(node.children, child_indent, indent)
+            return
+
         self.out.write("(")
-        child_indent = indent + self.options.indent
         if node.children:
             self.out.newline(child_indent)
             self._render_block(node.children, child_indent)
         self.out.newline(indent)
         self.out.write(")")
+
+    def _render_binding_packed(self, children: list[Node], child_indent: int, indent: int) -> None:
+        self.out.write("(")
+        self.out.newline(child_indent)
+        line = ""
+        for child in children:
+            flat = self.flat(child)
+            if flat is None:
+                continue
+            if not line:
+                if self._fits_at(child_indent, flat):
+                    line = flat
+                else:
+                    self.render(child, child_indent)
+                    self.out.newline(child_indent)
+                continue
+            candidate = line + " " + flat
+            if self._fits_at(child_indent, candidate):
+                line = candidate
+                continue
+            self.out.write(line)
+            self.out.newline(child_indent)
+            if self._fits_at(child_indent, flat):
+                line = flat
+            else:
+                self.render(child, child_indent)
+                self.out.newline(child_indent)
+                line = ""
+        if line:
+            self.out.write(line)
+        self.out.newline(indent)
+        self.out.write(")")
+
+    def _binding_line_groups(self, children: list[Node]) -> list[list[str]] | None:
+        if len(children) < 2:
+            return None
+        groups: list[list[str]] = []
+        current: list[str] = []
+        current_line: int | None = None
+        for child in children:
+            if child.kind == "comment" or child.blank_before:
+                return None
+            if self._node_end_line(child) != child.line:
+                return None
+            flat = self.flat(child)
+            if flat is None:
+                return None
+            if current_line is None or child.line == current_line:
+                current.append(flat)
+                current_line = child.line
+                continue
+            groups.append(current)
+            current = [flat]
+            current_line = child.line
+        if current:
+            groups.append(current)
+        return groups if len(groups) > 1 else None
+
+    def _node_end_line(self, node: Node) -> int:
+        return max((child.line for child in node.walk()), default=node.line)
 
     def _render_binary(self, node: Node, indent: int) -> None:
         if node.value in {"->", "~>"}:
@@ -672,31 +767,315 @@ class Renderer:
             self.out.write(node.value + "()")
             return
         if node.value == "procedure":
-            sig = args[:1]
+            callspec = args[0]
             rest = args[1:]
+            docstring: Node | None = None
             if rest and rest[0].kind == "string":
-                sig.append(rest[0])
+                docstring = rest[0]
                 rest = rest[1:]
         else:
-            sig = args[:2]
+            callspec = args[0]
+            formals = args[1] if len(args) > 1 else None
             rest = args[2:]
         inline: list[Node] = []
         while rest and rest[0].kind == "comment" and rest[0].inline:
             inline.append(rest.pop(0))
-        sig_flat = " ".join(self.flat(a) or "" for a in sig if a.kind != "comment")
         body = rest
-        pad = self._inner_pad() if sig_flat else ""
-        self.out.write(node.value + "(" + pad + sig_flat)
+        if node.value == "procedure":
+            self._render_procedure_definition(node.value, callspec, docstring, inline, body, indent)
+        elif formals is not None:
+            self._render_named_definition(node.value, callspec, formals, inline, body, indent)
+        else:
+            self._render_definition_legacy(node.value, [callspec], inline, body, indent)
+
+    def _render_procedure_definition(
+        self,
+        head: str,
+        callspec: Node,
+        docstring: Node | None,
+        inline: list[Node],
+        body: list[Node],
+        indent: int,
+    ) -> None:
+        pad = self._inner_pad()
+        prefix = head + "(" + pad
+        if callspec.kind != "call" or not callspec.value:
+            sig = [callspec] + ([docstring] if docstring is not None else [])
+            self._render_definition_legacy(head, sig, inline, body, indent)
+            return
+
+        callspec_flat = self.flat(callspec)
+        doc_flat = self.flat(docstring) if docstring is not None else None
+        formals = callspec.children
+
+        if callspec_flat is not None and (docstring is None or doc_flat is not None):
+            sig_flat = callspec_flat
+            if doc_flat is not None:
+                sig_flat += " " + doc_flat
+            if self._definition_signature_fits(prefix + sig_flat, body, inline, pad):
+                self.out.write(prefix + sig_flat)
+                self._write_inline_comments(inline)
+                self._finish_definition(body, inline, indent, pad)
+                return
+
+        if (
+            callspec_flat is not None
+            and docstring is not None
+            and self._fits(prefix + callspec_flat)
+        ):
+            self.out.write(prefix + callspec_flat)
+            self.out.newline(indent + self.options.indent)
+            self.render(docstring, indent + self.options.indent)
+            self._write_inline_comments(inline)
+            if body:
+                self._finish_definition(body, inline, indent, pad)
+            else:
+                self.out.newline(indent)
+                self.out.write(")")
+            return
+
+        if not formals:
+            self.out.write(prefix + (callspec_flat or callspec.value + "()"))
+            self._finish_definition_signature(docstring, inline, body, indent, pad)
+            return
+
+        head_text = prefix + callspec.value + "("
+        self._render_formals_multiline(head_text, formals, inline, indent, body, pad, docstring)
+
+    def _render_named_definition(
+        self,
+        head: str,
+        name: Node,
+        formals: Node,
+        inline: list[Node],
+        body: list[Node],
+        indent: int,
+    ) -> None:
+        pad = self._inner_pad()
+        prefix = head + "(" + pad
+        name_flat = self.flat(name)
+        formals_flat = self.flat(formals)
+        if name_flat is None:
+            self._render_definition_legacy(head, [name, formals], inline, body, indent)
+            return
+
+        if formals_flat is not None:
+            sig_flat = name_flat + " " + formals_flat
+            if self._definition_signature_fits(prefix + sig_flat, body, inline, pad):
+                self.out.write(prefix + sig_flat)
+                self._write_inline_comments(inline)
+                self._finish_definition(body, inline, indent, pad)
+                return
+
+        if formals.kind != "plist" or not formals.children:
+            sig_flat = name_flat + " " + (formals_flat or "()")
+            self.out.write(prefix + sig_flat)
+            self._write_inline_comments(inline)
+            self._finish_definition(body, inline, indent, pad)
+            return
+
+        head_text = prefix + name_flat + " " + formals.value
+        self._render_formals_multiline(head_text, formals.children, inline, indent, body, pad)
+
+    def _render_formals_multiline(
+        self,
+        head_text: str,
+        formals: list[Node],
+        inline: list[Node],
+        indent: int,
+        body: list[Node],
+        pad: str,
+        docstring: Node | None = None,
+    ) -> None:
+        self.out.write(head_text)
+        params, argstring = self._split_argstring(formals)
+        items = self._formal_items(params)
+        item_flats = [self._flat_formal_item(item) for item in items]
+        arg_flat = self.flat(argstring) if argstring is not None else None
+        body_indent = indent + self.options.indent
+
+        if not items and argstring is None:
+            self.out.write(")")
+            self._finish_definition_signature(docstring, inline, body, indent, pad)
+            return
+
+        if all(flat is not None for flat in item_flats) and (
+            argstring is None or arg_flat is not None
+        ):
+            packed = " ".join(
+                [flat for flat in item_flats if flat is not None]
+                + ([arg_flat] if arg_flat is not None else [])
+            )
+            if self._fits_at(body_indent, packed):
+                self.out.newline(body_indent)
+                self.out.write(packed)
+                self.out.newline(indent)
+                self.out.write(")")
+                self._finish_definition_signature(docstring, inline, body, indent, pad)
+                return
+
+            if arg_flat is not None and item_flats:
+                packed_params = " ".join(flat for flat in item_flats if flat is not None)
+                if self._fits_at(body_indent, packed_params):
+                    self.out.newline(body_indent)
+                    self.out.write(packed_params)
+                    self.out.newline(body_indent)
+                    self.out.write(arg_flat)
+                    self.out.newline(indent)
+                    self.out.write(")")
+                    self._finish_definition_signature(docstring, inline, body, indent, pad)
+                    return
+
+        self.out.newline(body_indent)
+        wrote = False
+        for item, flat in zip(items, item_flats, strict=True):
+            if (
+                len(item) == 1
+                and item[0].kind == "comment"
+                and item[0].inline
+                and wrote
+                and self.out.current.strip()
+            ):
+                self.out.write("  " + _normalize_inline_comment(item[0].value))
+                continue
+            if wrote:
+                self.out.newline(body_indent)
+            if flat is not None and self._fits_at(body_indent, flat):
+                self.out.write(flat)
+            else:
+                self._render_formal_nodes(item, body_indent)
+            wrote = True
+
+        if argstring is not None:
+            if wrote:
+                self.out.newline(body_indent)
+            if arg_flat is not None and self._fits_at(body_indent, arg_flat):
+                self.out.write(arg_flat)
+            else:
+                self.render(argstring, body_indent)
+
+        self.out.newline(indent)
+        self.out.write(")")
+        self._finish_definition_signature(docstring, inline, body, indent, pad)
+
+    def _finish_definition_signature(
+        self,
+        docstring: Node | None,
+        inline: list[Node],
+        body: list[Node],
+        indent: int,
+        pad: str,
+    ) -> None:
+        if docstring is not None:
+            self.out.newline(indent + self.options.indent)
+            self.render(docstring, indent + self.options.indent)
+            self._write_inline_comments(inline)
+            if not body:
+                self.out.newline(indent)
+                self.out.write(")")
+                return
+            self._finish_definition(body, inline, indent, pad)
+            return
+        self._write_inline_comments(inline)
+        self._finish_definition(body, inline, indent, pad)
+
+    def _render_formal_nodes(self, item: list[Node], indent: int) -> None:
+        for index, node in enumerate(item):
+            if index:
+                self.out.write(" ")
+            if node.kind == "comment":
+                self._render_comment(node, indent)
+            else:
+                self.render(node, indent)
+
+    def _split_argstring(self, formals: list[Node]) -> tuple[list[Node], Node | None]:
+        for index in range(len(formals) - 1, -1, -1):
+            if formals[index].kind == "comment":
+                continue
+            if formals[index].kind == "string":
+                return formals[:index] + formals[index + 1 :], formals[index]
+            break
+        return formals, None
+
+    def _formal_items(self, formals: list[Node]) -> list[list[Node]]:
+        items: list[list[Node]] = []
+        index = 0
+        while index < len(formals):
+            node = formals[index]
+            if node.kind == "comment":
+                items.append([node])
+                index += 1
+                continue
+            if node.kind == "atom" and node.value.startswith("\\@"):
+                if (
+                    node.value == "\\@rest"
+                    and index + 1 < len(formals)
+                    and formals[index + 1].kind != "comment"
+                ):
+                    items.append([node, formals[index + 1]])
+                    index += 2
+                else:
+                    items.append([node])
+                    index += 1
+                continue
+            items.append([node])
+            index += 1
+        return items
+
+    def _flat_formal_item(self, item: list[Node]) -> str | None:
+        parts: list[str] = []
+        for node in item:
+            if node.kind == "comment":
+                return None
+            flat = self.flat(node)
+            if flat is None:
+                return None
+            parts.append(flat)
+        return " ".join(parts)
+
+    def _fits_at(self, indent: int, text: str) -> bool:
+        if "\n" in text:
+            return False
+        return indent + len(text) + self.reserve <= self.options.width
+
+    def _definition_signature_fits(
+        self, text: str, body: list[Node], inline: list[Node], pad: str
+    ) -> bool:
+        if body:
+            return self._fits(text)
+        if inline:
+            suffix = "".join("  " + _normalize_inline_comment(comment.value) for comment in inline)
+            return self._fits(text + suffix + ")")
+        return self._fits(text + pad + ")")
+
+    def _write_inline_comments(self, inline: list[Node]) -> None:
         for comment in inline:
             self.out.write("  " + _normalize_inline_comment(comment.value))
+
+    def _finish_definition(
+        self, body: list[Node], inline: list[Node], indent: int, pad: str
+    ) -> None:
         if not body:
             self.out.write(")" if inline else pad + ")")
             return
-        if body:
-            self.out.newline(indent + self.options.indent)
-            self._render_block(body, indent + self.options.indent)
+        self.out.newline(indent + self.options.indent)
+        self._render_block(body, indent + self.options.indent)
         self.out.newline(indent)
         self.out.write(")")
+
+    def _render_definition_legacy(
+        self,
+        head: str,
+        sig: list[Node],
+        inline: list[Node],
+        body: list[Node],
+        indent: int,
+    ) -> None:
+        sig_flat = " ".join(self.flat(node) or "" for node in sig if node.kind != "comment")
+        pad = self._inner_pad() if sig_flat else ""
+        self.out.write(head + "(" + pad + sig_flat)
+        self._write_inline_comments(inline)
+        self._finish_definition(body, inline, indent, pad)
 
     def _render_defclass(self, node: Node, indent: int) -> None:
         args = node.children
@@ -1010,16 +1389,29 @@ class Renderer:
             self.out.write(")")
             return
         rest = args[1:]
+        self._write_inline_prefix_comments(rest)
         if rest:
             self.out.newline(indent + self.options.indent)
             self._render_block(rest, indent + self.options.indent)
         self.out.newline(indent)
         self.out.write(")")
 
+    def _write_inline_prefix_comments(self, items: list[Node]) -> None:
+        while items and items[0].kind == "comment" and items[0].inline:
+            self.out.write("  " + _normalize_inline_comment(items.pop(0).value))
+
     def _can_hang_binary(self, node: Node) -> bool:
         if node.kind != "binary" or node.value in {"->", "~>"}:
             return False
-        head, _ = self._split_binary_chain(node)
+        head = node
+        while True:
+            if head.kind == "commented" and head.children:
+                head = head.children[0]
+                continue
+            if head.kind == "binary" and head.value not in {"->", "~>"}:
+                head = head.children[0]
+                continue
+            break
         flat = self.flat(head)
         return flat is not None and self._fits(self._inner_pad() + flat)
 
@@ -1355,6 +1747,8 @@ def _canonical_node(node: Node, keep_groups: bool = True, flatten_braces: bool =
         return node.value
     if node.kind == "comment":
         return ""
+    if node.kind == "commented":
+        return _canonical_node(node.children[0], keep_groups) if node.children else ""
     if node.kind == "opaque":
         return f"<opaque:{node.value}>"
     if node.kind == "plist":

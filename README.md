@@ -183,7 +183,7 @@ hanging = ["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", "when
 
 `categories.*` 也接受 `1` / `0` 或字符串 `"true"` / `"false"` / `"1"` / `"0"`；当前分类不支持其他字符串模式。
 
-`rules.hanging` 控制调用/特殊 form 的首参数是否留在头行；`procedure`、`lambda`、`defclass` 等定义的签名固定留在头行。
+`rules.hanging` 控制调用/特殊 form 的首参数是否留在头行；`procedure` / `defmacro` / `defmethod` 的签名也受 `--line-width` 约束，函数名固定在头行，形参超宽时按三档拆行；`lambda`、`defclass` 等的签名仍固定留在头行。
 
 `rules.inScheme` 同时作用于 `inScheme` 与 `inSkill`。
 

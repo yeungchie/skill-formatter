@@ -103,6 +103,7 @@
 - `list` 超宽时直接进入“每元素一行”，不使用第二档。
 - `?key value` 成对保持同行；值是 `let`、`cond` 等无法单行化的语句时紧跟在键后拆行；所有选项值单行时按最长键对齐。
 - 嵌套调用从最外层开始逐层拆行，内层单行放得下就保持单行。
+- `procedure` / `defmacro` / `defmethod` 的签名也按三档排布，但函数名固定在头行；`\@optional` / `\@key` 是段标记，`\@rest` 与其参数同行，callspec 末尾 argstring 单独判断是否换行。
 
 ### 3.7 表达式
 
@@ -120,9 +121,9 @@
 
 | form | 布局要点 |
 | --- | --- |
-| `procedure` / `defmacro` / `defmethod` | 签名（含 docstring）留在首行，体逐 form 缩进 4 格 |
+| `procedure` / `defmacro` / `defmethod` | 函数名留在头行，形参按行宽三档；argstring/docstring 不拆断，体逐 form 缩进 4 格 |
 | `defclass` | 槽列表块状缩进，槽选项逐行，结尾 `))` 对齐 `defclass` |
-| `let` / `letseq` / `letrec` / `prog` | 绑定表尽量单行，超宽块状；体缩进 4 格 |
+| `let` / `letseq` / `letrec` / `prog` | 多行排版时绑定表优先保留源码行分组；需要重排时按限宽贪心装行，不逐项独占一行；体缩进 4 格 |
 | `cond` | 子句逐行，不做列对齐 |
 | `case` | 子句都是“键 + 单值”且单行时按最长键对齐值列；`rules.case = "block"` 关闭对齐 |
 | `ycErrorCase` | 首个错误表达式留头行，分支逐行，不做列对齐；分支首项按数据解析 |

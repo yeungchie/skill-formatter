@@ -258,6 +258,91 @@ def test_definition_and_lambda_layouts() -> None:
     )
 
 
+def test_definition_signature_wraps_in_three_tiers() -> None:
+    source = "procedure(foo(alpha beta gamma delta)\n1\n)\n"
+    assert format_source(source, Options(width=40)).text == (
+        "procedure(foo(alpha beta gamma delta)\n    1\n)\n"
+    )
+    assert format_source(source, Options(width=26)).text == (
+        "procedure(foo(\n    alpha beta gamma delta\n)\n    1\n)\n"
+    )
+    assert format_source(source, Options(width=20)).text == (
+        "procedure(foo(\n    alpha\n    beta\n    gamma\n    delta\n)\n    1\n)\n"
+    )
+
+
+def test_definition_signature_keeps_markers_and_argstring() -> None:
+    source = 'procedure(foo(a b \\@key c (d 1) \\@rest e "ttgg")\n1\n)\n'
+    assert format_source(source, Options(width=25)).text == (
+        "procedure(foo(\n"
+        "    a\n"
+        "    b\n"
+        "    \\@key\n"
+        "    c\n"
+        "    (d 1)\n"
+        "    \\@rest e\n"
+        '    "ttgg"\n'
+        ")\n"
+        "    1\n"
+        ")\n"
+    )
+
+
+def test_definition_signature_wraps_defmacro_and_defmethod() -> None:
+    macro = "defmacro(foo (alpha beta gamma delta)\n1\n)\n"
+    assert format_source(macro, Options(width=30)).text == (
+        "defmacro(foo (\n    alpha beta gamma delta\n)\n    1\n)\n"
+    )
+    method = "defmethod(foo (alpha beta gamma delta)\n1\n)\n"
+    assert format_source(method, Options(width=20)).text == (
+        "defmethod(foo (\n    alpha\n    beta\n    gamma\n    delta\n)\n    1\n)\n"
+    )
+
+
+def test_definition_signature_keeps_comments() -> None:
+    source = 'procedure(foo(a  ; first\nb c d e f g h "t")  ; -> t\n1\n)\n'
+    assert format_source(source, Options(width=30)).text == (
+        "procedure(foo(\n"
+        "    a  ; first\n"
+        "    b\n"
+        "    c\n"
+        "    d\n"
+        "    e\n"
+        "    f\n"
+        "    g\n"
+        "    h\n"
+        '    "t"\n'
+        ")  ; -> t\n"
+        "    1\n"
+        ")\n"
+    )
+
+
+def test_definition_signature_moves_docstring_before_body() -> None:
+    source = 'procedure(foo(alpha beta gamma delta) "doc"\n1\n)\n'
+    assert format_source(source, Options(width=40)).text == (
+        'procedure(foo(alpha beta gamma delta)\n    "doc"\n    1\n)\n'
+    )
+    assert format_source(source, Options(width=30)).text == (
+        'procedure(foo(\n    alpha beta gamma delta\n)\n    "doc"\n    1\n)\n'
+    )
+
+
+def test_definition_signature_respects_tight_brackets() -> None:
+    spaced = frozenset(CATEGORIES) - {"tight-brackets"}
+    source = "procedure(foo(alpha beta gamma delta)\n1\n)\n"
+    assert format_source(source, Options(width=30, categories=spaced)).text == (
+        "procedure( foo(\n    alpha beta gamma delta\n)\n    1\n)\n"
+    )
+
+
+def test_definition_signature_is_idempotent() -> None:
+    source = 'procedure(foo(a b \\@key c (d 1) \\@rest e "ttgg")\n1\n)\n'
+    options = Options(width=25)
+    once = format_source(source, options).text
+    assert format_source(once, options).text == once
+
+
 def test_in_scheme_body_stays_at_column_zero() -> None:
     source = "inScheme(\ndefmethod(x (self(A))  ; -> t\n1\n)\n)\n"
     expected = "inScheme(\ndefmethod(x (self(A))  ; -> t\n    1\n)\n)\n"
@@ -513,23 +598,67 @@ def test_quoted_list_with_comments_uses_block_indent() -> None:
     assert format_source(source).text == expected
 
 
-def test_long_binding_list_uses_block_indent() -> None:
+def test_long_binding_list_packs_by_width() -> None:
     source = "let((alpha beta gamma delta epsilon zeta eta theta)\nbody\n)\n"
     expected = (
         "let((\n"
-        "        alpha\n"
-        "        beta\n"
-        "        gamma\n"
-        "        delta\n"
-        "        epsilon\n"
-        "        zeta\n"
-        "        eta\n"
-        "        theta\n"
+        "        alpha beta gamma delta epsilon\n"
+        "        zeta eta theta\n"
         "    )\n"
         "    body\n"
         ")\n"
     )
     assert format_source(source, Options(width=40)).text == expected
+
+
+def test_prog_binding_list_packs_when_source_is_single_line() -> None:
+    source = (
+        "prog((cvId cellViewType tech lpps grid box tiles scanBoxes steps i j "
+        "findJunction MPT heads tails junctions rulers PRBoundary areaBoundary "
+        "snapBoundary)\n"
+        "    1\n"
+        ")\n"
+    )
+    expected = (
+        "prog((\n"
+        "        cvId cellViewType tech lpps grid box tiles scanBoxes steps i j "
+        "findJunction MPT heads tails junctions rulers\n"
+        "        PRBoundary areaBoundary snapBoundary\n"
+        "    )\n"
+        "    1\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+
+
+def test_binding_list_preserves_source_line_groups() -> None:
+    source = (
+        "prog((  cvId cellViewType tech lpps grid box tiles\n"
+        "        scanBoxes steps i j findJunction MPT heads tails junctions\n"
+        "        rulers\n"
+        "        PRBoundary areaBoundary snapBoundary\n"
+        "    )\n"
+        "    1\n"
+        ")\n"
+    )
+    expected = (
+        "prog((\n"
+        "        cvId cellViewType tech lpps grid box tiles\n"
+        "        scanBoxes steps i j findJunction MPT heads tails junctions\n"
+        "        rulers\n"
+        "        PRBoundary areaBoundary snapBoundary\n"
+        "    )\n"
+        "    1\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+    assert format_source(expected).text == expected
+
+
+def test_let_binding_list_preserves_source_line_groups() -> None:
+    source = "let((alpha beta\n     gamma delta)\n    1\n)\n"
+    expected = "let((\n        alpha beta\n        gamma delta\n    )\n    1\n)\n"
+    assert format_source(source).text == expected
 
 
 def test_errset_brace_follows_call_wrapping() -> None:
@@ -656,6 +785,25 @@ def test_binary_chain_continuations_follow_line_start() -> None:
         "    )\n"
         ")\n"
     )
+
+
+def test_comments_between_binary_operands_keep_the_chain() -> None:
+    source = (
+        "when(forall(x lpp stringp(x))                       ; 格式正确的 lpp\n"
+        "  && techGetLP(tech lpp)~>valid                     ; 工艺有效的 lpp\n"
+        '  && pteIsVisible(buildString(lpp) "Layers" winId)  ; 当前显示的 lpp\n'
+        "    lpps = cons(lpp lpps)\n"
+        ")\n"
+    )
+    expected = (
+        "when(forall(x lpp stringp(x))  ; 格式正确的 lpp\n"
+        "    && techGetLP(tech lpp)~>valid  ; 工艺有效的 lpp\n"
+        '    && pteIsVisible(buildString(lpp) "Layers" winId)  ; 当前显示的 lpp\n'
+        "    lpps = cons(lpp lpps)\n"
+        ")\n"
+    )
+    assert format_source(source).text == expected
+    assert format_source(expected).text == expected
 
 
 def test_assignments_align_without_blank_lines() -> None:

@@ -29,6 +29,20 @@ def test_range_preserves_fragment_base_indent() -> None:
     assert result.text == 'procedure(foo()\n    when(x\n        printf("hi")\n    )\n)\n'
 
 
+def test_range_wraps_definition_signature_with_base_indent() -> None:
+    source = "procedure(outer()\n    procedure(foo(alpha beta gamma delta)\n        1\n    )\n)\n"
+    result = format_range(source, [(2, 4)], Options(width=30))
+    assert result.text == (
+        "procedure(outer()\n"
+        "    procedure(foo(\n"
+        "        alpha beta gamma delta\n"
+        "    )\n"
+        "        1\n"
+        "    )\n"
+        ")\n"
+    )
+
+
 def test_range_does_not_expand_to_the_enclosing_form() -> None:
     source = (
         "inScheme(\n"

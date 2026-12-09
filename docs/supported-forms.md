@@ -303,6 +303,8 @@ a ** (b ** c)
 
 超宽时在最低优先级运算符前断行，运算符置于续行行首。续行缩进跟随表达式起始行：从行首开始的表达式（`setof` / `exists` 体、参数块、赋值括号块）与首个操作数同列；贴在头行内容之后的表达式（`when` / `if` 的条件）沿用该行缩进加 4 格。同一优先级的连续运算按每个运算符逐行展开，首行只保留链头操作数，不在行尾贪心填充后续项。`when`、`unless`、`if` 等 hanging 表单的首个参数即使内部需要换行，也从 `(` 后开始，不整体下移。
 
+操作数与后续运算符之间可以夹行尾注释；格式化后注释跟随左侧操作数，运算符仍在续行行首，不会把 `&&` / `||` 拆成两个 `&` / `|`。
+
 赋值右侧的超宽二元表达式使用括号块；括号独占首尾行，内部链头与各运算符同列缩进 4 格：
 
 ```lisp
@@ -439,7 +441,40 @@ procedure(foo(a "t")
 )
 ```
 
-签名固定在首行、不因超宽拆分；`; -> type` 尾注释留在签名行；体逐 form 一行并缩进 4 格。
+签名行同样受 `--line-width` 约束，但函数名固定在头行，形参列表按三档处理：
+
+1. 整行放得下：保持单行。
+2. 放不下，但形参整体移到下一行放得下：头行保留 `procedure(函数名(`，形参一行，callspec 闭括号一行。
+3. 仍放不下：每个形参项独占一行。
+
+以下三例分别对应三档，不是同一文件连续格式化的结果。
+
+```lisp
+procedure(foo(alpha beta gamma delta)
+    1
+)
+```
+
+```lisp
+procedure(foo(
+    alpha beta gamma delta
+)
+    1
+)
+```
+
+```lisp
+procedure(foo(
+    alpha
+    beta
+    gamma
+    delta
+)
+    1
+)
+```
+
+多行时不会把部分形参挤在一行、其余另起。`\@optional` / `\@key` 单独成行作为段标记，`\@rest` 与它的参数同行；callspec 末尾的 argstring 不当作形参，形参行放不下时单独成行。`; -> type` 尾注释在多行签名中跟在 callspec 闭括号行。docstring 不折断，放不下时移到 body 前单独一行。`defmacro` / `defmethod` 使用同一规则，头行分别为 `defmacro(函数名 (` 和 `defmethod(函数名 (`。体逐 form 一行并缩进 4 格。
 
 ### `defclass`
 
@@ -526,7 +561,38 @@ let((len i)
 )
 ```
 
-绑定表能单行则单行；超宽时绑定列表按块状缩进（相对 `let` 缩进 4 格），闭合括号与 `let` 同列；体逐 form 一行并缩进 4 格。
+`let` / `prog` 需要多行排版时，绑定表优先保留源码中已有的行分组：源码为多行且每组在当前缩进下不超宽时保留原有分组；源码为单行且放得下则保持单行。只有源码单行超宽，或某一组仍超宽时，才按块状缩进紧凑装行：以绑定项/变量为装行单位，每行尽量多放，放不下才换行，不逐个 token 独占一行。闭合括号与 `let` 同列；体逐 form 一行并缩进 4 格。
+
+```lisp
+prog((alpha beta
+      gamma delta)
+    body)
+```
+
+```lisp
+prog((
+        alpha beta
+        gamma delta
+    )
+    body
+)
+```
+
+假设 `--line-width 40`，单行超宽的绑定表会紧凑装行：
+
+```lisp
+let((alpha beta gamma delta epsilon zeta eta theta)
+    body)
+```
+
+```lisp
+let((
+        alpha beta gamma delta epsilon
+        zeta eta theta
+    )
+    body
+)
+```
 
 ### `if`（含 `then` / `else`）
 
@@ -1006,4 +1072,4 @@ foo(1)
 
 调用参数按三档排布：单行 → 参数整体移到下一行 → 每个参数独占一行。多行时不混排；嵌套调用从最外层开始拆行。`list` 换行时固定每个元素独占一行。
 
-`procedure`、`defmacro`、`defmethod` 的签名行保持单行，不因超宽拆分。
+`procedure`、`defmacro`、`defmethod` 的签名行同样按三档排布：函数名固定在头行，形参列表整体判断行宽；只有形参整体下移后仍超宽才逐项拆行。argstring、docstring 与签名行尾注释属于签名尾巴，不按普通形参拆散。

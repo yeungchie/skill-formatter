@@ -25,6 +25,8 @@ class Node:
             return ""
         if self.kind == "opaque":
             return f"<opaque:{self.value}>"
+        if self.kind == "commented":
+            return self.children[0].canonical(keep_groups) if self.children else ""
         if self.kind == "seq":
             items = " ".join(c.canonical(keep_groups) for c in self.children if c.kind != "comment")
             return f"({items})"

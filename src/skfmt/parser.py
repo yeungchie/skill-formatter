@@ -366,6 +366,15 @@ class Parser:
 
         while True:
             token = self.peek()
+            comments: list[Node] = []
+            if token.kind == "comment":
+                comment_index = self.i
+                while self.peek().kind == "comment":
+                    comments.append(self.comment_node())
+                token = self.peek()
+                if not self._continues_expression(token, min_prec, arg_context):
+                    self.i = comment_index
+                    break
             if token.kind == "lbracket" and token.gap == "":
                 self.take()
                 index = self.parse_expr(Context.CODE, 0, True, False)
@@ -400,6 +409,7 @@ class Parser:
             if token.text[:2] in {"->", "~>"} and len(token.text) > 2:
                 self.take()
                 rhs = self._atom_with_suffix(token.text[2:], token)
+                left = self._commented(left, comments)
                 left = Node(
                     "binary",
                     value=self._arrow_value(token.text[:2], rhs),
@@ -420,6 +430,7 @@ class Parser:
             if leading_assign is not None:
                 op, rest = leading_assign
                 self.take()
+                left = self._commented(left, comments)
                 self.tokens.insert(
                     self.i,
                     Token(
@@ -450,10 +461,12 @@ class Parser:
                 op, rest = leading
                 info = BINARY.get(op)
                 if info is not None and info[0] >= min_prec:
+                    left = self._commented(left, comments)
                     self._replace_current_token([(op, 0), (rest, len(op))])
                     continue
             if token.text in {"++", "--"} and token is not self.tokens[self.i - 1]:
                 self.take()
+                left = self._commented(left, comments)
                 left = Node(
                     "postfix",
                     value=token.text,
@@ -472,6 +485,7 @@ class Parser:
             self.take()
             next_min = prec if assoc == "right" else prec + 1
             right = self.parse_expr(context, next_min, allow_convert, arg_context)
+            left = self._commented(left, comments)
             kind = "assign" if token.text in ASSIGN_OPS else "binary"
             value = token.text
             if kind == "binary" and value in {"->", "~>"}:
@@ -486,6 +500,42 @@ class Parser:
             )
         left.blank_before = blank_before
         return left
+
+    def _commented(self, node: Node, comments: list[Node]) -> Node:
+        if not comments:
+            return node
+        return Node(
+            "commented",
+            children=[node, *comments],
+            start=node.start,
+            end=comments[-1].end,
+            line=node.line,
+            blank_before=node.blank_before,
+        )
+
+    def _continues_expression(self, token: Token, min_prec: int, arg_context: bool) -> bool:
+        if token.kind != "atom":
+            return False
+        if token.text[:2] in {"->", "~>"} and len(token.text) > 2:
+            return True
+        for op in ASSIGN_PREFIX:
+            if not token.text.startswith(op) or len(token.text) == len(op):
+                continue
+            if op == "=" and token.text.startswith(("==", "=>")):
+                continue
+            return True
+        leading = self._leading_infix(token)
+        if leading is not None:
+            if arg_context and token.gap:
+                split = self._attached_unary(token)
+                if split is not None and split[0] in {"+", "-"}:
+                    return False
+            info = BINARY.get(leading[0])
+            return info is not None and info[0] >= min_prec
+        if token.text in {"++", "--"}:
+            return True
+        info = BINARY.get(token.text)
+        return info is not None and info[0] >= min_prec
 
     def parse_primary(
         self,
@@ -780,6 +830,8 @@ class Parser:
             len(text) < 2
             or "++" in text
             or "--" in text
+            or text in BINARY
+            or text in UNARY
             or text.endswith(("->", "~>"))
             or _bitfield_atom(text) is not None
             or _bitfield_suffix(text) is not None
