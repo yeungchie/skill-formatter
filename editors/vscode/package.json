@@ -2,7 +2,7 @@
   "name": "skfmt",
   "displayName": "SKILL Formatter",
   "description": "Format Cadence SKILL source with skfmt.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "YEUNGCHIE",
   "author": "YEUNGCHIE",
   "license": "MIT",
@@ -38,33 +38,45 @@
         "skfmt.executablePath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to skfmt. Leave empty to try skfmt from PATH, then uvx skfmt."
+          "markdownDescription": "可选；指定 `skfmt` 可执行文件路径。留空时依次尝试 PATH 中的 `skfmt`、`uvx skfmt`、`uv tool run skfmt`。\n\nOptional path to skfmt. Leave empty to try skfmt from PATH, then uvx skfmt, then uv tool run skfmt."
         },
         "skfmt.configPath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to skfmt.toml."
+          "markdownDescription": "可选；指定 `skfmt.toml` 配置文件路径；留空时自动查找。\n\nOptional path to skfmt.toml; leave empty to search automatically."
         },
         "skfmt.extraArgs": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
-          "description": "Extra arguments passed to skfmt."
+          "markdownDescription": "追加给 `skfmt format` 的额外参数。\n\nExtra arguments passed to skfmt format."
         },
         "skfmt.timeoutMs": {
           "type": "number",
           "default": 10000,
-          "description": "Formatter timeout in milliseconds."
+          "markdownDescription": "单次格式化的超时时间（毫秒）。\n\nFormatter timeout in milliseconds."
         },
         "skfmt.checkForUpdates": {
           "type": "boolean",
           "default": true,
-          "description": "Check PyPI at most once per day. Notify when a locally installed CLI is outdated; refresh the uvx cache automatically."
+          "markdownDescription": "每天最多检查一次 PyPI。本地 CLI 过旧时提示升级；使用 `uvx` 时自动刷新缓存。\n\nCheck PyPI at most once per day. Notify when a locally installed CLI is outdated; refresh the uvx cache automatically."
         },
         "skfmt.enableRangeFormatting": {
           "type": "boolean",
           "default": true,
-          "description": "Enable Format Selection."
+          "markdownDescription": "启用“格式化选区”功能。\n\nEnable Format Selection."
+        },
+        "skfmt.languages": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["skill"],
+          "markdownDescription": "要格式化的语言 ID 列表，匹配不区分大小写。插件本身不定义语言，ID 由你安装的语言扩展提供。\n\nLanguage IDs to format. The extension does not define any language; IDs come from your installed language extensions. Matching is case-insensitive."
+        },
+        "skfmt.extensions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [".il", ".ils", ".skill"],
+          "markdownDescription": "在 `skfmt.languages` 之外，额外按文件后缀格式化的列表，例如 `[\".il\", \".ils\"]`。点号可省略，`*` 前缀会被忽略。\n\nFile extensions to format in addition to `skfmt.languages`, for example `[\".il\", \".ils\"]`. A leading dot is optional; `*` prefix is ignored."
         }
       }
     }

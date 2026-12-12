@@ -4,6 +4,28 @@
 
 本扩展只注册格式化器，不声明语言，因此不会新增没有语法高亮或补全的 `SKILL` 语言模式。
 
+## 适用范围
+
+默认只格式化 `languageId` 为 `skill` 的文档。插件自己不定义任何语言，语言 ID 由你安装的语言扩展提供。
+
+需要覆盖其他语言或文件后缀时，使用下面两个设置；两者是「或」关系：
+
+| 设置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `skfmt.languages` | `["skill"]` | 要格式化的语言 ID 列表，不区分大小写 |
+| `skfmt.extensions` | `[".il", ".ils", ".skill"]` | 要格式化的文件后缀，例如 `[".il", ".ils"]`；点号可省略，也接受 `*.il` |
+
+例如同时启用 `skill` 和 `other-language`，并覆盖所有 `.il` / `.ils` 文件：
+
+```json
+{
+  "skfmt.languages": ["skill", "other-language"],
+  "skfmt.extensions": [".il", ".ils"]
+}
+```
+
+只按后缀匹配时，把 `skfmt.languages` 设为 `[]`。未命中的文档不会注册格式化器；手动执行 `Skfmt: Format Document` 会提示该项未启用。
+
 ## 安装
 
 在 VS Code 扩展市场搜索 `SKILL Formatter` 安装，或执行：
@@ -16,7 +38,7 @@ code --install-extension YEUNGCHIE.skfmt
 
 ## 使用
 
-格式化器对所有语言开放。可在 Format Document With... 中选择 `SKILL Formatter`；如果已经安装了提供 `skill` 语言的扩展，也可以把它设为该语言的默认格式化器：
+格式化器对 `skfmt.languages` / `skfmt.extensions` 命中的文档开放。可在 Format Document With... 中选择 `SKILL Formatter`；也可以把它设为对应语言的默认格式化器：
 
 ```json
 "[skill]": {
@@ -81,3 +103,5 @@ uvx skfmt@latest --version
 | `skfmt.timeoutMs` | 单次格式化超时（毫秒） |
 | `skfmt.checkForUpdates` | 是否每天检查 PyPI 更新；默认开启 |
 | `skfmt.enableRangeFormatting` | 是否启用选区格式化 |
+| `skfmt.languages` | 要格式化的语言 ID 列表；默认 `["skill"]` |
+| `skfmt.extensions` | 要格式化的文件后缀列表；默认 `[".il", ".ils", ".skill"]` |

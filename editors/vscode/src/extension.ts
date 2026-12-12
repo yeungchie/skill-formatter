@@ -11,7 +11,10 @@ import {
   formatFailureMessage,
   invocationArgs,
   isCommandUnavailableError,
+  matchesDocument,
   minimalEdit,
+  normalizeExtensions,
+  normalizeLanguages,
   parseVersion,
   resolveCommand,
   runFormatter,
@@ -95,6 +98,37 @@ function configFor(document?: vscode.TextDocument): FormatOptions {
     stdinPath: document?.uri.scheme === "file" ? document.uri.fsPath : undefined,
     timeoutMs: config.get<number>("timeoutMs", 10000),
   };
+}
+
+function documentFilters(): vscode.DocumentFilter[] {
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  const languages = normalizeLanguages(config.get<string[]>("languages", ["skill"]));
+  const extensions = normalizeExtensions(config.get<string[]>("extensions", []));
+  const filters: vscode.DocumentFilter[] = [];
+  for (const language of languages) {
+    filters.push({ scheme: "file", language }, { scheme: "untitled", language });
+  }
+  for (const extension of extensions) {
+    if (/^\.[A-Za-z0-9._+-]+$/.test(extension)) {
+      filters.push({ scheme: "file", pattern: `**/*${extension}` });
+    } else {
+      filters.push({ scheme: "file" });
+    }
+  }
+  return filters;
+}
+
+function documentEnabled(document: vscode.TextDocument): boolean {
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION, document.uri);
+  return matchesDocument(
+    {
+      languageId: document.languageId,
+      scheme: document.uri.scheme,
+      fsPath: document.uri.fsPath,
+    },
+    config.get<string[]>("languages", ["skill"]),
+    config.get<string[]>("extensions", []),
+  );
 }
 
 function fetchLatestVersion(timeoutMs: number): Promise<string | null> {
@@ -230,6 +264,9 @@ async function formatDocument(
   document: vscode.TextDocument,
   range?: vscode.Range,
 ): Promise<vscode.TextEdit[]> {
+  if (!documentEnabled(document)) {
+    return [];
+  }
   const options = configFor(document);
   const text = document.getText();
   const skipped = new Set<string>();
@@ -335,16 +372,16 @@ async function formatDocument(
 
 export function activate(context: vscode.ExtensionContext): void {
   let providers: vscode.Disposable[] = [];
-  const documentSelector: vscode.DocumentSelector = [
-    { scheme: "file" },
-    { scheme: "untitled" },
-  ];
 
   const registerProviders = (): void => {
     for (const provider of providers) {
       provider.dispose();
     }
     providers = [];
+    const documentSelector = documentFilters();
+    if (documentSelector.length === 0) {
+      return;
+    }
     const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
     const enableRange = config.get<boolean>("enableRangeFormatting", true);
     providers.push(
@@ -367,13 +404,23 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     { dispose: () => providers.forEach((provider) => provider.dispose()) },
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("skfmt.enableRangeFormatting")) {
+      if (
+        event.affectsConfiguration("skfmt.enableRangeFormatting") ||
+        event.affectsConfiguration("skfmt.languages") ||
+        event.affectsConfiguration("skfmt.extensions")
+      ) {
         registerProviders();
       }
     }),
     vscode.commands.registerCommand(`${TOOL_NAME}.formatDocument`, async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
+        return;
+      }
+      if (!documentEnabled(editor.document)) {
+        vscode.window.showInformationMessage(
+          `${TOOL_NAME}: formatting is not enabled for language '${editor.document.languageId}' or this file extension; set ${CONFIG_SECTION}.languages or ${CONFIG_SECTION}.extensions`,
+        );
         return;
       }
       const edits = await formatDocument(editor.document);
@@ -388,6 +435,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(`${TOOL_NAME}.formatSelection`, async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
+        return;
+      }
+      if (!documentEnabled(editor.document)) {
+        vscode.window.showInformationMessage(
+          `${TOOL_NAME}: formatting is not enabled for language '${editor.document.languageId}' or this file extension; set ${CONFIG_SECTION}.languages or ${CONFIG_SECTION}.extensions`,
+        );
         return;
       }
       const enabled = vscode.workspace

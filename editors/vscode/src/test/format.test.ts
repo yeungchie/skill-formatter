@@ -10,7 +10,10 @@ import {
   formatFailureMessage,
   invocationArgs,
   isCommandUnavailableError,
+  matchesDocument,
   minimalEdit,
+  normalizeExtensions,
+  normalizeLanguages,
   parseVersion,
   resolveCommand,
   runCommand,
@@ -249,6 +252,36 @@ test("latestUvxArgs refreshes only ephemeral uvx/uv commands", () => {
   assert.deepEqual(latestUvxArgs("uv"), ["tool", "run", "skfmt@latest"]);
   assert.equal(latestUvxArgs("local"), null);
   assert.equal(latestUvxArgs("configured"), null);
+});
+
+test("normalizeLanguages trims, lowercases, and removes duplicates", () => {
+  assert.deepEqual(normalizeLanguages([" SKILL ", "skill", "", "Other"]), ["skill", "other"]);
+  assert.deepEqual(normalizeLanguages([]), []);
+});
+
+test("normalizeExtensions accepts dotless and starred forms", () => {
+  assert.deepEqual(normalizeExtensions([".IL", "ils", "*.il", " .ils ", ".", ""]), [
+    ".il",
+    ".ils",
+  ]);
+  assert.deepEqual(normalizeExtensions([]), []);
+});
+
+test("matchesDocument selects by language id case-insensitively", () => {
+  const document = { languageId: "SKILL", scheme: "untitled" };
+  assert.equal(matchesDocument(document, ["skill"], []), true);
+  assert.equal(matchesDocument(document, ["other"], []), false);
+  assert.equal(matchesDocument({ languageId: "plaintext", scheme: "file" }, ["skill"], []), false);
+});
+
+test("matchesDocument selects file extensions only for file documents", () => {
+  const file = { languageId: "plaintext", scheme: "file", fsPath: "C:/work/foo.ILS" };
+  assert.equal(matchesDocument(file, ["skill"], ["ils"]), true);
+  assert.equal(matchesDocument(file, ["skill"], [".il"]), false);
+  assert.equal(
+    matchesDocument({ languageId: "plaintext", scheme: "untitled" }, ["skill"], [".ils"]),
+    false,
+  );
 });
 
 test("runFormatter pipes stdin to stdout", async () => {

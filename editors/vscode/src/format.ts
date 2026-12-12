@@ -21,6 +21,12 @@ export interface ResolvedCommand {
   source: CommandSource;
 }
 
+export interface DocumentIdentity {
+  languageId: string;
+  scheme: string;
+  fsPath?: string;
+}
+
 export type CommandProbe = (command: string, args: string[]) => Promise<boolean>;
 
 export interface RunResult {
@@ -74,6 +80,59 @@ export function buildArgs(options: FormatOptions): string[] {
   }
   args.push(...options.extraArgs);
   return args;
+}
+
+export function normalizeLanguages(values: readonly string[]): string[] {
+  const languages: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") {
+      continue;
+    }
+    const language = value.trim().toLowerCase();
+    if (language && !languages.includes(language)) {
+      languages.push(language);
+    }
+  }
+  return languages;
+}
+
+export function normalizeExtensions(values: readonly string[]): string[] {
+  const extensions: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") {
+      continue;
+    }
+    let extension = value.trim().toLowerCase();
+    if (extension.startsWith("*")) {
+      extension = extension.slice(1);
+    }
+    if (!extension) {
+      continue;
+    }
+    if (!extension.startsWith(".")) {
+      extension = `.${extension}`;
+    }
+    if (extension !== "." && !extensions.includes(extension)) {
+      extensions.push(extension);
+    }
+  }
+  return extensions;
+}
+
+export function matchesDocument(
+  document: DocumentIdentity,
+  languages: readonly string[],
+  extensions: readonly string[],
+): boolean {
+  const languageId = document.languageId.trim().toLowerCase();
+  if (languageId && normalizeLanguages(languages).includes(languageId)) {
+    return true;
+  }
+  if (document.scheme !== "file" || !document.fsPath) {
+    return false;
+  }
+  const filePath = document.fsPath.toLowerCase();
+  return normalizeExtensions(extensions).some((extension) => filePath.endsWith(extension));
 }
 
 export function candidateCommands(configured?: string): ResolvedCommand[] {

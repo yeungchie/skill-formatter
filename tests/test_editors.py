@@ -36,10 +36,13 @@ def test_vscode_manifest_only_contributes_formatter() -> None:
     assert manifest["activationEvents"] == ["onStartupFinished"]
     assert "languages" not in contributes
     assert "configurationDefaults" not in contributes
-    assert "skfmt.languages" not in contributes["configuration"]["properties"]
-    assert contributes["configuration"]["properties"]["skfmt.executablePath"]["default"] == ""
-    assert ".il" not in json.dumps(contributes)
-    assert ".ils" not in json.dumps(contributes)
+    properties = contributes["configuration"]["properties"]
+    assert properties["skfmt.executablePath"]["default"] == ""
+    assert properties["skfmt.languages"]["default"] == ["skill"]
+    assert properties["skfmt.extensions"]["default"] == [".il", ".ils", ".skill"]
+    for name, property in properties.items():
+        description = property.get("markdownDescription") or property.get("description") or ""
+        assert any("\u4e00" <= char <= "\u9fff" for char in description), name
     assert not (ROOT / "editors" / "vscode" / "language-configuration.json").exists()
 
 
