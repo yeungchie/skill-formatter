@@ -1,12 +1,8 @@
 """Help-text language detection and translations."""
 
-import ctypes
-import locale
 import os
-import sys
-import warnings
 
-from .identity import CONFIG_NAME, LANG_ENV, TOOL_NAME
+from .identity import CONFIG_NAME, TOOL_NAME
 
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
@@ -184,56 +180,9 @@ TEXTS: dict[str, dict[str, str]] = {
 }
 
 
-def _is_chinese_locale(value: str) -> bool:
-    lowered = value.lower()
-    return "zh" in lowered or "chinese" in lowered
-
-
-def _explicit_locale() -> str | None:
-    for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
-        value = os.environ.get(key, "").strip()
-        if not value:
-            continue
-        for part in value.split(":"):
-            part = part.strip()
-            if not part:
-                continue
-            lowered = part.lower()
-            if lowered in {"c", "posix"} or lowered.startswith("c."):
-                continue
-            return part
-    return None
-
-
-def _os_locale() -> str | None:
-    if sys.platform == "win32":
-        try:
-            langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            if (langid & 0x3FF) == 0x04:
-                return "zh"
-            return "en"
-        except (AttributeError, OSError):
-            pass
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-            name = locale.getlocale()[0] or locale.getdefaultlocale()[0]
-    except (ValueError, TypeError):
-        name = None
-    return name
-
-
 def detect_language() -> str:
-    override = os.environ.get(LANG_ENV, "").strip().lower()
-    if override.startswith("zh"):
-        return "zh"
-    if override.startswith("en"):
-        return "en"
-    explicit = _explicit_locale()
-    if explicit is not None:
-        return "zh" if _is_chinese_locale(explicit) else "en"
-    system = _os_locale()
-    if system is not None and _is_chinese_locale(system):
+    lang = os.environ.get("LANG", "").strip().lower()
+    if lang.startswith("zh"):
         return "zh"
     return "en"
 
@@ -247,5 +196,5 @@ class _Names(dict[str, str]):
 
 def text(lang: str, key: str) -> str:
     raw = TEXTS.get(lang, TEXTS["en"])[key]
-    names = _Names(tool=TOOL_NAME, config=CONFIG_NAME, env=LANG_ENV)
+    names = _Names(tool=TOOL_NAME, config=CONFIG_NAME)
     return raw.format_map(names)

@@ -43,6 +43,8 @@ python -m skfmt format file.il
 
 `rich` 与 `rich-argparse` 只用于帮助和 `config template` 的美化；导入失败时自动退化为纯文本，格式化结果与退出码不变。即使已安装 rich，也可以设置 `SKFMT_PLAIN=1` 强制使用纯文本。
 
+格式化与 `--write` 只依赖标准库中的 `os`、`argparse` 等内置或纯 Python 模块，不导入 `ctypes`，写入也不经过 `tempfile` / `random` 链路；缺少 `ctypes` 等可选扩展的精简 Python 同样可用。
+
 编辑器需要的是一个名为 `skfmt` 的可执行命令。内网机器没有安装入口时，可以建一个包装脚本，例如 Unix：
 
 ```sh
@@ -103,7 +105,7 @@ skfmt config template > skfmt.toml   # 打印配置模板
 
 `Ctrl+C` 视为中止：返回 130，不再处理后续输入；中断前已原子写入的文件保持已写入状态。
 
-帮助信息支持中文/英文：按 `SKFMT_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANGUAGE`、`LANG` 与系统默认语言自动选择；也可用互斥的 `--zh` / `--en` 强制指定。它们可写在子命令前后，例如 `skfmt --zh check` 与 `skfmt check --zh` 等价。这两个开关只影响帮助、警告与诊断，不改变格式化结果。
+帮助信息支持中文/英文：只读取 `$LANG`，值以 `zh` 开头时显示中文，其他或未设置时显示英文；也可用互斥的 `--zh` / `--en` 强制指定。Windows 默认没有 `LANG`，需要中文时设置 `LANG=zh_CN.UTF-8` 或直接使用 `--zh`。它们可写在子命令前后，例如 `skfmt --zh check` 与 `skfmt check --zh` 等价。这两个开关只影响帮助、警告与诊断，不改变格式化结果。
 
 `config` 子命令：
 

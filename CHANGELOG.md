@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-14
+
+### 变更
+
+- 帮助信息的语言判断简化为只读取 `$LANG`：值以 `zh` 开头显示中文，其他或未设置显示英文。不再读取 `SKFMT_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANGUAGE`、系统区域设置或 Windows UI 语言；`--zh` / `--en` 仍可强制指定。
+- `--write` 的原子写入不再依赖 `tempfile`（它会连带导入 `random` / `shutil`），改用只依赖 `os` 的实现，进一步减少精简 Python 环境下的导入面。
+- `rich` 导入失败时除 `ImportError` 外也捕获 `OSError`，缺少 DLL 等情况下仍自动退化为纯文本。
+
 ## [0.4.3] - 2026-12-10
 
 ### 变更

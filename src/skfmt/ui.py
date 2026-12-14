@@ -23,7 +23,7 @@ if not os.environ.get(PLAIN_ENV, "").strip():
         from rich.console import Console as _Console
         from rich.syntax import Syntax as _Syntax
         from rich_argparse import RawDescriptionRichHelpFormatter as _RichFormatter
-    except ImportError:
+    except (ImportError, OSError):
         pass
     else:
         Console = _Console

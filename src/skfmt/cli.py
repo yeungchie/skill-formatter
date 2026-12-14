@@ -4,7 +4,6 @@ import argparse
 import difflib
 import os
 import sys
-import tempfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, NoReturn, cast
@@ -332,7 +331,16 @@ def _format_text(text: str, args: argparse.Namespace, options: Options) -> Forma
 
 def _write_atomic(path: Path, text: str) -> None:
     directory = path.parent
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{TOOL_NAME}-", dir=directory)
+    fd = -1
+    tmp_name = directory / f".{TOOL_NAME}-{os.getpid()}-{os.urandom(8).hex()}"
+    for _ in range(100):
+        try:
+            fd = os.open(tmp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            break
+        except FileExistsError:
+            tmp_name = directory / f".{TOOL_NAME}-{os.getpid()}-{os.urandom(8).hex()}"
+    if fd < 0:
+        raise OSError(f"cannot create a temporary file in {directory}")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)

@@ -17,6 +17,7 @@ def run_cli(
 ) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env["NO_COLOR"] = "1"
+    env["LANG"] = "en_US.UTF-8"
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
@@ -74,7 +75,7 @@ def test_missing_required_category_disables_wrapping(tmp_path: Path) -> None:
     result = run_cli(
         ["format", "--config", str(config), "-v"],
         "a=1\n",
-        env_extra={"SKFMT_LANG": "en"},
+        env_extra={"LANG": "en_US.UTF-8"},
     )
     assert result.returncode == 0
     assert result.stdout == "a=1\n"
@@ -83,7 +84,7 @@ def test_missing_required_category_disables_wrapping(tmp_path: Path) -> None:
 
 def test_stdin_eof_is_empty_input() -> None:
     for command in ("format", "check", "diff"):
-        result = run_cli([command], "", env_extra={"SKFMT_LANG": "en"})
+        result = run_cli([command], "", env_extra={"LANG": "en_US.UTF-8"})
         assert result.returncode == 0
         expected = "stdin: already formatted\n" if command == "check" else ""
         assert result.stdout == expected
@@ -108,14 +109,14 @@ def test_stdin_check() -> None:
     result = run_cli(
         ["check"],
         'procedure(foo(a "t")\na = 1\n)\n',
-        env_extra={"SKFMT_LANG": "en"},
+        env_extra={"LANG": "en_US.UTF-8"},
     )
     assert result.returncode == 1
     assert "would reformat" in result.stdout
 
 
 def test_requires_a_command() -> None:
-    result = run_cli([], env_extra={"SKFMT_LANG": "en"})
+    result = run_cli([], env_extra={"LANG": "en_US.UTF-8"})
     assert result.returncode == 2
     assert "Usage: skfmt" in result.stderr
 
@@ -184,7 +185,7 @@ def test_format_rejects_multiple_stdout_inputs(tmp_path: Path) -> None:
 
 
 def test_help_is_stable_without_color() -> None:
-    result = run_cli(["format", "-h"], env_extra={"SKFMT_LANG": "en"})
+    result = run_cli(["format", "-h"], env_extra={"LANG": "en_US.UTF-8"})
     assert result.returncode == 0
     assert "Usage: skfmt format" in result.stdout
     assert "--line-width" in result.stdout
@@ -280,14 +281,14 @@ def test_cats_accepts_space_comma_and_repeated_forms() -> None:
         ["--cats", "indent,eol"],
         ["--cats", "indent,   eol"],
     ):
-        result = run_cli(["format", *args], source, env_extra={"SKFMT_LANG": "en"})
+        result = run_cli(["format", *args], source, env_extra={"LANG": "en_US.UTF-8"})
         assert result.returncode == 0, args
         assert result.stdout == expected, args
 
 
 def test_cats_rejects_unknown_names() -> None:
     result = run_cli(
-        ["format", "--cats", "indent", "nope"], "a=1\n", env_extra={"SKFMT_LANG": "en"}
+        ["format", "--cats", "indent", "nope"], "a=1\n", env_extra={"LANG": "en_US.UTF-8"}
     )
     assert result.returncode == 2
     assert "unknown categories: nope" in result.stderr
@@ -332,7 +333,7 @@ def test_cats_comma_separated_value_forms() -> None:
 
 
 def test_cats_rejects_invalid_value() -> None:
-    result = run_cli(["format", "--cats", "eol:other"], "a=1\n", env_extra={"SKFMT_LANG": "en"})
+    result = run_cli(["format", "--cats", "eol:other"], "a=1\n", env_extra={"LANG": "en_US.UTF-8"})
     assert result.returncode == 2
     assert "category eol does not accept value other" in result.stderr
 
@@ -348,8 +349,8 @@ def test_warnings_are_silent_by_default() -> None:
     assert "warning" in verbose.stderr
 
 
-def test_help_language_override_chinese() -> None:
-    result = run_cli(["-h"], env_extra={"SKFMT_LANG": "zh"})
+def test_help_language_from_lang_chinese() -> None:
+    result = run_cli(["-h"], env_extra={"LANG": "zh_CN.UTF-8"})
     assert result.returncode == 0
     assert "用法:" in result.stdout
     assert "保守格式化" in result.stdout
@@ -357,48 +358,46 @@ def test_help_language_override_chinese() -> None:
     assert "Usage:" not in result.stdout
 
 
-def test_help_language_override_english() -> None:
-    result = run_cli(["-h"], env_extra={"SKFMT_LANG": "en"})
+def test_help_language_from_lang_english() -> None:
+    result = run_cli(["-h"], env_extra={"LANG": "en_US.UTF-8"})
     assert result.returncode == 0
     assert "Usage:" in result.stdout
     assert "Options" in result.stdout
     assert "用法:" not in result.stdout
 
 
-def test_help_language_auto_from_locale() -> None:
+def test_help_language_ignores_other_locale_variables() -> None:
     result = run_cli(
         ["-h"],
         env_extra={
-            "SKFMT_LANG": "",
+            "LANG": "en_US.UTF-8",
             "LC_ALL": "zh_CN.UTF-8",
-            "LANG": "zh_CN.UTF-8",
+            "LC_MESSAGES": "zh_CN.UTF-8",
+            "LANGUAGE": "zh_CN",
+            "SKFMT_LANG": "zh",
         },
     )
     assert result.returncode == 0
-    assert "用法:" in result.stdout
+    assert "Usage:" in result.stdout
+    assert "用法:" not in result.stdout
 
 
-def test_help_language_auto_english_locale() -> None:
-    result = run_cli(
-        ["-h"],
-        env_extra={
-            "SKFMT_LANG": "",
-            "LC_ALL": "",
-            "LC_MESSAGES": "",
-            "LANGUAGE": "",
-            "LANG": "en_US.UTF-8",
-        },
-    )
+def test_help_language_defaults_to_english() -> None:
+    result = run_cli(["-h"], env_extra={"LANG": ""})
+    assert result.returncode == 0
+    assert "Usage:" in result.stdout
+
+    result = run_cli(["-h"], env_extra={"LANG": "C"})
     assert result.returncode == 0
     assert "Usage:" in result.stdout
 
 
 def test_forced_language_flags() -> None:
-    zh = run_cli(["--zh", "-h"], env_extra={"SKFMT_LANG": "en"})
+    zh = run_cli(["--zh", "-h"], env_extra={"LANG": "en_US.UTF-8"})
     assert zh.returncode == 0
     assert "用法:" in zh.stdout
     assert "强制中文帮助" in zh.stdout
-    en = run_cli(["--en", "-h"], env_extra={"SKFMT_LANG": "zh"})
+    en = run_cli(["--en", "-h"], env_extra={"LANG": "zh_CN.UTF-8"})
     assert en.returncode == 0
     assert "Usage:" in en.stdout
     assert "Force English help" in en.stdout
