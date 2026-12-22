@@ -674,6 +674,37 @@ setof(mapcar x list(1 2 3)
 
 `for` 的首行保留变量、起始值与结束值，放不下时逐项下移；体缩进 4 格。
 
+### `ycWith`
+
+`ycWith` 与 `foreach` / `setof` / `exists` 使用同一套头行布局：首行尽量保留绑定名与对象表达式，体表达式另起一行并缩进 4 格；这一段超宽时把对象表达式下移。绑定名按数据解析，对象与体按代码解析，因此体内的 S 风格调用会转为 C 风格。`ycWith` 同时加入 `rules.hanging` 默认值。
+
+```lisp
+ycWith(p makeInstance('WithOk) foo(1 2 3) bar(4))
+```
+
+```lisp
+ycWith(p makeInstance('WithOk)
+    foo(1 2 3)
+    bar(4)
+)
+```
+
+假设 `--line-width 28`，头部超宽时对象表达式与体逐行下移：
+
+```lisp
+ycWith(p makeInstance('WithOk) foo(1 2 3) bar(4))
+```
+
+```lisp
+ycWith(p
+    makeInstance('WithOk)
+    foo(1 2 3)
+    bar(4)
+)
+```
+
+省略体时能单行放下就保持单行：`ycWith(p makeInstance('WithOk))`。
+
 ### `cond`
 
 ```lisp

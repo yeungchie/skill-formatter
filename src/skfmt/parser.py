@@ -133,6 +133,7 @@ SPECIAL_FORMS = {
     "for",
     "setof",
     "exists",
+    "ycWith",
     "cond",
     "case",
     "errset",
@@ -1227,7 +1228,7 @@ class Parser:
             take_comments(args)
             args.extend(self._parse_exprs(Context.CODE, True))
             return args
-        if head in {"foreach", "setof", "exists"}:
+        if head in {"foreach", "setof", "exists", "ycWith"}:
             args = [self.parse_data_item(Context.DATA)]
             take_comments(args)
             args.extend(self._parse_exprs(Context.CODE, True))

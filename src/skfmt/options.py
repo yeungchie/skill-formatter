@@ -32,6 +32,7 @@ DEFAULT_HANGING: tuple[str, ...] = (
     "for",
     "setof",
     "exists",
+    "ycWith",
     "quote",
 )
 

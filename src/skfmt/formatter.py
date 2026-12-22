@@ -35,9 +35,12 @@ def _is_number(text: str) -> bool:
 
 FOREACH_MODIFIERS = frozenset({"map", "mapc", "mapcar", "mapcan", "maplist", "mapcon"})
 FOREACH_LIKE_FORMS = frozenset({"foreach", "setof", "exists"})
+WITH_LIKE_FORMS = frozenset({"ycWith"})
+HEAD_GROUP_FORMS = FOREACH_LIKE_FORMS | WITH_LIKE_FORMS
+BODY_FORCE_BREAK_FORMS = HEAD_GROUP_FORMS | {"for"}
 CONTROL_FORMS = (
     frozenset({"progn", "unless", "when", "while", "for", "unwindProtect", "setq"})
-    | FOREACH_LIKE_FORMS
+    | HEAD_GROUP_FORMS
 )
 
 
@@ -1370,6 +1373,8 @@ class Renderer:
             handled = False
             if node.value in FOREACH_LIKE_FORMS:
                 handled = self._render_foreach_head(args, indent)
+            elif node.value in WITH_LIKE_FORMS:
+                handled = self._render_head_group(args, indent, 1, 1)
             elif node.value == "for":
                 handled = self._render_head_group(args, indent, 1, 2)
             if handled:
@@ -1717,7 +1722,7 @@ class Renderer:
         if node.value == "if":
             if len([c for c in node.children if c.kind != "comment"]) > 3:
                 return None
-        if node.value in {"foreach", "for", "setof", "exists"}:
+        if node.value in BODY_FORCE_BREAK_FORMS:
             if len([c for c in node.children if c.kind != "comment"]) > 2:
                 return None
         args = [self.flat(c) for c in node.children if c.kind != "comment"]

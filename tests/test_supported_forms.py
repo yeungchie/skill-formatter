@@ -61,6 +61,10 @@ FORMS = {
         "ycTry(\n    foo(1)\n    ?except {\n        a\n        b\n    }\n"
         "    ?finally {\n        c\n        d\n    }\n)\n",
     ),
+    "ycWith": (
+        "ycWith(p makeInstance('WithOk) foo(1 2 3) bar(4))",
+        "ycWith(p makeInstance('WithOk)\n    foo(1 2 3)\n    bar(4)\n)\n",
+    ),
     "space-separated-forms": ("foo (a)", "foo\na()\n"),
     "non-callable-head": ("( 1  2 )", "(1 2)\n"),
     "spaced-bitfield": ("x <3>", "x<3>\n"),

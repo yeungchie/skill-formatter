@@ -753,6 +753,30 @@ def test_setof_and_exists_follow_foreach_head_layout() -> None:
     )
 
 
+def test_yc_with_follows_foreach_head_layout() -> None:
+    source = "ycWith(p makeInstance('WithOk) foo(1 2 3) bar(4))"
+    options = Options(width=45)
+    expected = "ycWith(p makeInstance('WithOk)\n    foo(1 2 3)\n    bar(4)\n)\n"
+    assert format_source(source, options).text == expected
+    assert format_source(expected, options).text == expected
+    assert format_source(source, Options(width=28)).text == (
+        "ycWith(p\n    makeInstance('WithOk)\n    foo(1 2 3)\n    bar(4)\n)\n"
+    )
+    assert format_source("ycWith(p makeInstance('WithOk))").text == (
+        "ycWith(p makeInstance('WithOk))\n"
+    )
+    assert format_source("ycWith(map makeInstance('WithOk) foo(1))", options).text == (
+        "ycWith(map makeInstance('WithOk)\n    foo(1)\n)\n"
+    )
+
+
+def test_yc_with_body_converts_s_style_calls() -> None:
+    source = "ycWith(p makeInstance('WithOk) (foo a) (bar b))"
+    expected = "ycWith(p makeInstance('WithOk)\n    foo(a)\n    bar(b)\n)\n"
+    assert format_source(source, Options(width=60)).text == expected
+    assert format_source(expected, Options(width=60)).text == expected
+
+
 def test_binary_chain_continuations_follow_line_start() -> None:
     wide = "aaaaaaaaaaaaaaaa && bbbbbbbbbbbbbbbb && cccccccccccccccc"
     setof = f"setof(mapcar x list(1 2 3) {wide})"

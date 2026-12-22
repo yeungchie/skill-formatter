@@ -529,7 +529,7 @@ def test_config_get_uses_defaults(tmp_path: Path) -> None:
     hanging = run_cli(["--en", "config", "get", "rules.hanging"], cwd=tmp_path)
     assert hanging.stdout == (
         '["let", "letseq", "letrec", "prog", "case", "ycErrorCase", "if", '
-        '"when", "unless", "while", "foreach", "for", "setof", "exists", "quote"]\n'
+        '"when", "unless", "while", "foreach", "for", "setof", "exists", "ycWith", "quote"]\n'
     )
 
 
